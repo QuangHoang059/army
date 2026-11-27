@@ -266,8 +266,9 @@ export default function ReportsPage() {
           </div>
 
           <p className="mt-3 text-xs text-[var(--muted)]">
-            File Excel gồm các sheet: Tổng hợp theo loại, theo đơn vị, Hoạt động trong kỳ, Đến hạn bảo dưỡng, Chưa trả, Sổ bảo dưỡng và Sổ mượn -
-            trả trong kỳ — có sẵn tiêu đề đơn vị và chỗ ký.
+            File Excel gồm các sheet: Tổng hợp theo loại, theo đơn vị, Hoạt động trong kỳ, Đến hạn bảo dưỡng, Chưa trả, Sổ bảo dưỡng, Sổ mượn -
+            trả trong kỳ, cùng các mẫu biểu: Sổ thực lực (thực lực đầu/cuối kỳ, tăng, giảm, thực lực ở các đơn vị), Lệnh nhập kho (mẫu
+            29/18/QK-ĐD) và Biên bản bàn giao vũ khí, khí tài (mẫu 11/18/QK-VK, mỗi lượt giao 1 trang) — có sẵn tiêu đề đơn vị và chỗ ký.
           </p>
         </>
       )}
