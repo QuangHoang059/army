@@ -50,10 +50,10 @@ function Login() {
       >
         <div className="flex items-center gap-3 border-b-4 border-[var(--gold)] bg-[var(--green)] px-5 py-4 text-white">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[var(--green)]">
-            <Shield size={24} />
-          </div>
+            <Shield size={24} /> 
+          </div>  
           <div>
-            <div className="font-display text-lg font-bold uppercase leading-tight">Đăng nhập</div>
+            <div className="font-display text-lg font-bold uppercase leading-tight text-white">Đăng nhập</div>
             <div className="text-xs font-semibold text-green-100">Quản lý trang bị tại đơn vị</div>
           </div>
         </div>
