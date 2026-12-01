@@ -3,19 +3,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { useData } from '@/components/DataProvider';
+import { VehicleFields } from '@/components/VehicleFields';
 import { card, inputCls, labelCls } from '@/components/ui';
 import { api } from '@/lib/api';
 import { addDays, fmtDate } from '@/lib/date';
-import { MAINT_INTERVAL_DAYS, type Weapon } from '@/lib/types';
+import { MAINT_INTERVAL_DAYS, VEHICLE_FIELDS, type VehicleInfo, type Weapon } from '@/lib/types';
 
-const FIELDS = ['name', 'type', 'serial', 'unit', 'responsible', 'code', 'last'] as const;
-type Form = Pick<Weapon, (typeof FIELDS)[number]>;
+const BASE_FIELDS = ['name', 'type', 'serial', 'unit', 'responsible', 'code', 'last'] as const;
+const FIELDS = [...BASE_FIELDS, ...VEHICLE_FIELDS.map((f) => f.key)];
+type Form = Pick<Weapon, (typeof BASE_FIELDS)[number]> & VehicleInfo;
 
 /** Hộp thoại sửa thông tin vũ khí (admin). Tình trạng đổi ở thẻ chi tiết / khi ghi mượn-trả, không sửa ở đây. */
 export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => void }) {
   const { types, units, busy, run, setFlash } = useData();
   const init = useMemo<Form>(
-    () => ({ name: w.name, type: w.type, serial: w.serial, unit: w.unit, responsible: w.responsible, code: w.code, last: w.last }),
+    () => ({
+      name: w.name, type: w.type, serial: w.serial, unit: w.unit, responsible: w.responsible, code: w.code, last: w.last,
+      ...(Object.fromEntries(VEHICLE_FIELDS.map((f) => [f.key, w[f.key] ?? ''])) as VehicleInfo),
+    }),
     [w],
   );
   const [form, setForm] = useState<Form>(init);
@@ -124,6 +129,7 @@ export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => voi
               {form.last !== init.last ? ' (tính lại)' : ''}
             </div>
           </div>
+          <VehicleFields value={form} onChange={set} defaultOpen={VEHICLE_FIELDS.some((f) => init[f.key])} />
         </div>
         {form.code.trim().toUpperCase() !== init.code && (
           <p className="mt-3 rounded-lg bg-[var(--amber-soft)] p-2 text-sm font-semibold text-[var(--amber)]">

@@ -35,6 +35,13 @@ export function fmtDate(s?: string): string {
   return `${d}/${m}/${y}`;
 }
 
+/** YYYY-MM -> MM/YYYY */
+export function fmtMonth(s?: string): string {
+  if (!s) return '—';
+  const [y, m] = s.split('-');
+  return `${m}/${y}`;
+}
+
 /** YYYY-MM-DDTHH:MM -> HH:MM DD/MM/YYYY */
 export function fmtDateTime(s?: string): string {
   if (!s) return '—';

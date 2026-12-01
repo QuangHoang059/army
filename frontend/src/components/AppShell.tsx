@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {user?.unitLabel || 'Quản lý Vũ khí - Trang bị'}
             </div>
             <div className="text-[12px] font-semibold text-green-100 sm:text-sm">
-              Quản lý Vũ khí - Trang bị bằng mã QR {today && `• ${today}`}
+              Quản lý trang bị tại đơn vị {today && `• ${today}`}
             </div>
           </div>
           <button
@@ -282,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           <footer className="no-print mt-6 border-t pt-4 text-center text-xs text-[var(--muted)]">
-            {user?.unitLabel ? `${user.unitLabel} • ` : ''}Quản lý Vũ khí - Trang bị bằng mã QR • Bảo dưỡng định kỳ 30 ngày
+            {user?.unitLabel ? `${user.unitLabel} • ` : ''}Quản lý trang bị tại đơn vị • Bảo dưỡng định kỳ 30 ngày
           </footer>
         </main>
       </div>

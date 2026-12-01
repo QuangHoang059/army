@@ -5,11 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, MapPin, Pencil, Plus, Search, User } from 'lucide-react';
 import { useData } from '@/components/DataProvider';
 import { PhotoPicker } from '@/components/PhotoPicker';
+import { VehicleFields } from '@/components/VehicleFields';
 import { WeaponEditDialog } from '@/components/WeaponEditDialog';
 import { PageTitle, QrCode, StatusBadge, card, inputCls, labelCls } from '@/components/ui';
 import { api } from '@/lib/api';
 import { addDays, dayOffset, daysUntil, fmtDate } from '@/lib/date';
-import { MAINT_INTERVAL_DAYS, STATUSES, type Weapon } from '@/lib/types';
+import { EMPTY_VEHICLE, MAINT_INTERVAL_DAYS, STATUSES, type Weapon } from '@/lib/types';
 import { useAuth } from '@/components/AuthProvider';
 
 const RETIRED = 'Đã thanh lý';
@@ -23,6 +24,7 @@ const EMPTY_FORM = {
   responsible: '',
   status: 'Tốt' as Weapon['status'],
   last: dayOffset(0),
+  ...EMPTY_VEHICLE,
 };
 
 export default function WeaponsPage() {
@@ -184,6 +186,7 @@ export default function WeaponsPage() {
             Ngày bảo dưỡng tiếp theo (tự động)
             <input type="date" value={next} readOnly className={`${inputCls} opacity-70`} />
           </label>
+          <VehicleFields value={form} onChange={(k, v) => setForm((f) => ({ ...f, [k]: v }))} />
           <div className={`${labelCls} md:col-span-3`}>
             Ảnh minh hoạ (chụp bằng máy ảnh hoặc chọn từ máy — không bắt buộc)
             <div className="mt-1 flex items-end gap-3">

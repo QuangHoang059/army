@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, UPLOAD_DIR, removePhoto, findWeaponType, weaponTypeNames, findUnitRow, unitNames, mapWeapon, mapMaint, mapLoan, MAINT_SELECT, LOAN_SELECT } from '../db.js';
+import { db, EXTRA_FIELDS, UPLOAD_DIR, removePhoto, findWeaponType, weaponTypeNames, findUnitRow, unitNames, mapWeapon, mapMaint, mapLoan, MAINT_SELECT, LOAN_SELECT } from '../db.js';
 import { MAINT_INTERVAL_DAYS, WEAPON_STATUSES } from '../constants.js';
 import { adminForWrites, loginRedirect } from '../auth.js';
 import { audit, diff } from '../audit.js';
@@ -10,6 +10,8 @@ import { addDays, todayStr, isDate, HttpError, str, ah } from '../utils.js';
 const r = Router();
 
 export const CODE_RE = /^QRCB-\d{3,}$/;
+const EXTRA_KEYS = Object.keys(EXTRA_FIELDS);
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // Tìm theo mã QR / số hiệu trước (số hiệu có thể toàn chữ số, vd 200174), không thấy mới thử theo id.
 const findByIdOrCode = (key) => {
@@ -62,6 +64,16 @@ function validateWeapon(body, { partial = false, currentUnit } = {}) {
       throw new HttpError(400, 'Mã QR phải có dạng QRCB-xxx (ví dụ QRCB-037), hoặc để trống để tự tạo.');
   }
   if (out.serial !== undefined) out.serial = out.serial.toUpperCase();
+
+  // Thông tin xe: đều không bắt buộc
+  for (const k of EXTRA_KEYS) {
+    if (body[k] === undefined) continue;
+    out[k] = str(body[k]);
+    if (out[k].length > 100) throw new HttpError(400, `${FIELD_LABEL[k]} tối đa 100 ký tự.`);
+  }
+  for (const k of ['inspectDue', 'licenseDue'])
+    if (out[k] && !MONTH_RE.test(out[k])) throw new HttpError(400, `${FIELD_LABEL[k]} không hợp lệ (tháng/năm).`);
+  if (out.receivedDate && !isDate(out.receivedDate)) throw new HttpError(400, 'Ngày nhận xe không hợp lệ.');
   return out;
 }
 
@@ -75,6 +87,10 @@ const NO_MANUAL_LOAN = 'Không đặt tay tình trạng "Đang mượn" — hãy
 const FIELD_LABEL = {
   code: 'Mã QR', name: 'Tên', serial: 'Số hiệu', type: 'Loại', unit: 'Đơn vị',
   responsible: 'Người phụ trách', status: 'Tình trạng', last: 'BD gần nhất', next: 'BD tiếp theo',
+  model: 'Kiểu xe', frameNo: 'Số khung', engineNo: 'Số máy', usageState: 'Trạng thái sử dụng', recordNo: 'Số lý lịch xe',
+  inspectNo: 'Số giấy kiểm định', inspectDue: 'Hạn kiểm định', inspectUnit: 'Đơn vị kiểm định',
+  licenseNo: 'Số GPLX', licenseDue: 'Hạn GPLX', licensePlace: 'Nơi cấp GPLX',
+  receivedDate: 'Ngày nhận xe', decisionNo: 'Số quyết định', decisionSigner: 'Người ký quyết định',
 };
 const describe = (changes) =>
   Object.entries(changes).map(([f, [a, b]]) => `${FIELD_LABEL[f] || f}: ${a ?? '—'} → ${b ?? '—'}`).join('; ');
@@ -142,11 +158,12 @@ r.post('/', ah((req, res) => {
     status: v.status || 'Tốt',
     last,
     next: addDays(last, MAINT_INTERVAL_DAYS),
+    ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, v[k] || ''])),
   };
   try {
     const id = db.transaction(() => {
-      const info = db.prepare(`INSERT INTO weapons (code,name,serial,type,unit,responsible,status,last_maint,next_maint)
-        VALUES (@code,@name,@serial,@type,@unit,@responsible,@status,@last,@next)`).run(row);
+      const info = db.prepare(`INSERT INTO weapons (code,name,serial,type,unit,responsible,status,last_maint,next_maint,${Object.values(EXTRA_FIELDS).join(',')})
+        VALUES (@code,@name,@serial,@type,@unit,@responsible,@status,@last,@next,${EXTRA_KEYS.map((k) => '@' + k).join(',')})`).run(row);
       audit(req.user, 'weapon.create', row.code, `Thêm ${row.name} — ${row.serial} (${row.type}, ${row.unit})`);
       return info.lastInsertRowid;
     })();
@@ -179,16 +196,20 @@ r.put('/:id', ah((req, res) => {
     responsible: v.responsible ?? cur.responsible,
     status: v.status ?? cur.status,
     last: v.last ?? cur.last_maint,
+    ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, v[k] ?? cur[EXTRA_FIELDS[k]] ?? ''])),
   };
   // Khi đổi ngày bảo dưỡng gần nhất -> tự tính lại hạn tiếp theo (trừ khi gửi rõ `next`)
   merged.next = v.next || (v.last ? addDays(v.last, MAINT_INTERVAL_DAYS) : cur.next_maint);
-  const before = { ...cur, last: cur.last_maint, next: cur.next_maint };
+  const before = {
+    ...cur, last: cur.last_maint, next: cur.next_maint,
+    ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, cur[EXTRA_FIELDS[k]]])),
+  };
   const changes = diff(before, merged, Object.keys(FIELD_LABEL));
   if (!Object.keys(changes).length) return res.json(mapWeapon(cur));
   try {
     db.transaction(() => {
       db.prepare(`UPDATE weapons SET code=@code,name=@name,serial=@serial,type=@type,unit=@unit,responsible=@responsible,
-        status=@status,last_maint=@last,next_maint=@next,updated_at=datetime('now') WHERE id=@id`).run(merged);
+        status=@status,last_maint=@last,next_maint=@next,${EXTRA_KEYS.map((k) => `${EXTRA_FIELDS[k]}=@${k}`).join(',')},updated_at=datetime('now') WHERE id=@id`).run(merged);
       const onlyStatus = Object.keys(changes).length === 1 && changes.status;
       audit(req.user, onlyStatus ? 'weapon.status' : 'weapon.update', merged.code, `${cur.code}: ${describe(changes)}`, changes);
     })();

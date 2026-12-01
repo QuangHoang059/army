@@ -3,7 +3,7 @@ import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 
 export const metadata: Metadata = {
-  title: 'Quản lý Vũ khí - Trang bị QR',
+  title: 'Quản lý trang bị tại đơn vị',
   description: 'Trung đội 2  — Đại đội 7: quản lý vũ khí, bảo dưỡng, bàn giao bằng mã QR',
 };
 

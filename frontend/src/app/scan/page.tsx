@@ -19,8 +19,8 @@ import { PhotoPicker } from '@/components/PhotoPicker';
 import { WeaponEditDialog } from '@/components/WeaponEditDialog';
 import { PageTitle, QrCode, StatusBadge, card } from '@/components/ui';
 import { api } from '@/lib/api';
-import { daysUntil, fmtDate, fmtDateTime } from '@/lib/date';
-import { RETURN_WEAPON_STATUSES, type WeaponDetail, type WeaponStatus } from '@/lib/types';
+import { daysUntil, fmtDate, fmtDateTime, fmtMonth } from '@/lib/date';
+import { RETURN_WEAPON_STATUSES, VEHICLE_FIELDS, type WeaponDetail, type WeaponStatus } from '@/lib/types';
 
 const QUICK = ['QRCB-001', 'QRCB-004', 'QRCB-021', 'QRCB-033'];
 
@@ -237,6 +237,10 @@ function WeaponCard({
     ['Loại', w.type],
     ['Đơn vị quản lý', w.unit],
     ['Người chịu trách nhiệm', w.responsible],
+    ...VEHICLE_FIELDS.filter((f) => w[f.key]).map((f): [string, React.ReactNode] => [
+      f.label,
+      f.kind === 'month' ? fmtMonth(w[f.key]) : f.kind === 'date' ? fmtDate(w[f.key]) : w[f.key],
+    ]),
     [
       'Bảo dưỡng tiếp theo',
       <span key="n" className={d < 0 ? 'text-[var(--red)]' : ''}>

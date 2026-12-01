@@ -1,4 +1,4 @@
-# Quản lý Vũ khí - Trang bị bằng mã QR (bản demo)
+# Quản lý trang bị tại đơn vị (bản demo)
 
 Bản demo dựng lại từ `React Artifact.html` gồm **frontend Next.js** và **backend Node.js (Express) + SQLite**.
 

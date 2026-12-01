@@ -22,7 +22,7 @@ export function HeaderPreview({ label }: { label: string }) {
           <div className="truncate font-display text-base font-bold uppercase leading-tight sm:text-lg">
             {label.trim() || DEFAULT_TITLE}
           </div>
-          <div className="text-[11px] font-semibold text-green-100">Quản lý Vũ khí - Trang bị bằng mã QR</div>
+          <div className="text-[11px] font-semibold text-green-100">Quản lý trang bị tại đơn vị</div>
         </div>
       </div>
     </div>

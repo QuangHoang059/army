@@ -161,6 +161,25 @@ export const clearUploads = () => {
   for (const f of fs.readdirSync(UPLOAD_DIR)) fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
 };
 
+// ---- Thông tin riêng của xe (không bắt buộc; vũ khí thường để trống). Tên trường API → tên cột ----
+export const EXTRA_FIELDS = {
+  model: 'model',                    // kiểu xe, vd URAL 432007-10
+  frameNo: 'frame_no',               // số khung
+  engineNo: 'engine_no',             // số máy
+  usageState: 'usage_state',         // trạng thái sử dụng
+  recordNo: 'record_no',             // số lý lịch xe
+  inspectNo: 'inspect_no',           // số giấy kiểm định
+  inspectDue: 'inspect_due',         // hạn kiểm định, YYYY-MM
+  inspectUnit: 'inspect_unit',       // đơn vị kiểm định
+  licenseNo: 'license_no',           // số GPLX
+  licenseDue: 'license_due',         // hạn GPLX, YYYY-MM
+  licensePlace: 'license_place',     // nơi cấp GPLX
+  receivedDate: 'received_date',     // ngày nhận xe, YYYY-MM-DD
+  decisionNo: 'decision_no',         // số quyết định
+  decisionSigner: 'decision_signer', // người ký quyết định
+};
+addColumns('weapons', Object.values(EXTRA_FIELDS).map((c) => [c, "TEXT NOT NULL DEFAULT ''"]));
+
 // ---- Row mappers (snake_case DB -> camelCase API) ----
 export const mapWeapon = (r) =>
   r && {
@@ -179,6 +198,7 @@ export const mapWeapon = (r) =>
     retiredAt: r.retired_at || null,
     retiredReason: r.retired_reason || null,
     publicToken: r.public_token || null,
+    ...Object.fromEntries(Object.entries(EXTRA_FIELDS).map(([k, c]) => [k, r[c] || ''])),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };

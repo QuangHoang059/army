@@ -8,7 +8,28 @@ export type WeaponStatus =
   | 'Đang mượn';
 export type LoanStatus = 'Đang mượn' | 'Đã trả';
 
-export interface Weapon {
+/** Thông tin riêng của xe — không bắt buộc, vũ khí thường để trống. month = YYYY-MM, date = YYYY-MM-DD. */
+export const VEHICLE_FIELDS = [
+  { key: 'model', label: 'Kiểu xe', kind: 'text', placeholder: 'URAL 432007-10' },
+  { key: 'frameNo', label: 'Số khung', kind: 'text', placeholder: '' },
+  { key: 'engineNo', label: 'Số máy', kind: 'text', placeholder: '' },
+  { key: 'usageState', label: 'Trạng thái sử dụng', kind: 'text', placeholder: '' },
+  { key: 'recordNo', label: 'Số lý lịch xe', kind: 'text', placeholder: '' },
+  { key: 'inspectNo', label: 'Số giấy kiểm định', kind: 'text', placeholder: '' },
+  { key: 'inspectDue', label: 'Hạn kiểm định', kind: 'month', placeholder: '' },
+  { key: 'inspectUnit', label: 'Đơn vị kiểm định', kind: 'text', placeholder: 'd30' },
+  { key: 'licenseNo', label: 'Số GPLX', kind: 'text', placeholder: '' },
+  { key: 'licenseDue', label: 'Hạn GPLX', kind: 'month', placeholder: '' },
+  { key: 'licensePlace', label: 'Nơi cấp GPLX', kind: 'text', placeholder: '' },
+  { key: 'receivedDate', label: 'Ngày nhận xe', kind: 'date', placeholder: '' },
+  { key: 'decisionNo', label: 'Số quyết định', kind: 'text', placeholder: '' },
+  { key: 'decisionSigner', label: 'Người ký quyết định', kind: 'text', placeholder: '' },
+] as const;
+export type VehicleKey = (typeof VEHICLE_FIELDS)[number]['key'];
+export type VehicleInfo = Record<VehicleKey, string>;
+export const EMPTY_VEHICLE = Object.fromEntries(VEHICLE_FIELDS.map((f) => [f.key, ''])) as VehicleInfo;
+
+export interface Weapon extends Partial<VehicleInfo> {
   id: number;
   code: string;
   name: string;
