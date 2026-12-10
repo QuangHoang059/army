@@ -11,18 +11,20 @@ export default function DashboardPage() {
   if (!stats) return null;
 
   const tiles = [
-    { l: 'Tổng số vũ khí', v: stats.total, sub: 'đầu vũ khí / trang bị', c: 'bg-[var(--green)]' },
+    { l: 'Tổng số xe', v: stats.total, sub: 'xe, ô tô đang quản lý', c: 'bg-[var(--green)]' },
     { l: 'Đang sử dụng (Tốt)', v: stats.using, sub: 'sẵn sàng nhiệm vụ', c: 'bg-emerald-600' },
     { l: 'Đang bảo dưỡng', v: stats.maint, sub: 'tạm ngừng xuất kho', c: 'bg-[var(--amber)]' },
     { l: 'Sắp đến hạn (7 ngày)', v: stats.soon, sub: 'cần xếp lịch', c: 'bg-orange-600' },
     { l: 'Cảnh báo quá hạn', v: stats.over, sub: 'ưu tiên xử lý', c: 'bg-[var(--red)]' },
+    { l: 'Quá / sắp tới km bảo dưỡng', v: (stats.kmOver || 0) + (stats.kmSoon || 0), sub: `${stats.kmOver || 0} xe đã quá km`, c: 'bg-orange-600' },
+    { l: 'Giấy tờ hết / sắp hết hạn', v: (stats.docsExpired || 0) + (stats.docsSoon || 0), sub: `${stats.docsExpired || 0} giấy tờ đã hết hạn`, c: 'bg-[var(--red)]' },
   ];
   const maxType = Math.max(1, ...stats.byType.map((t) => t.count));
   const borrowed = loans.filter((l) => l.status === 'Đang mượn');
 
   return (
     <section>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
         {tiles.map((t) => (
           <div key={t.l} className={`${card} p-4 shadow-sm`}>
             <div className={`inline-flex rounded-lg px-2 py-1 text-[11px] font-bold uppercase text-white ${t.c}`}>{t.l}</div>
@@ -35,7 +37,7 @@ export default function DashboardPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div className={`${card} p-4`}>
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold uppercase">Cơ cấu theo loại vũ khí</h2>
+            <h2 className="font-display text-lg font-bold uppercase">Cơ cấu theo loại xe</h2>
             <Link href="/weapons" className="text-sm font-bold text-[var(--green)]">
               Xem danh sách →
             </Link>
@@ -63,7 +65,7 @@ export default function DashboardPage() {
             <TriangleAlert /> Cần xử lý ngay
           </h2>
           {alerts.overdue.length === 0 ? (
-            <p className="mt-2 text-sm">Không có vũ khí quá hạn bảo dưỡng.</p>
+            <p className="mt-2 text-sm">Không có xe quá hạn bảo dưỡng.</p>
           ) : (
             alerts.overdue.slice(0, 5).map((w) => (
               <Link
@@ -94,7 +96,7 @@ export default function DashboardPage() {
       <div className={`${card} mt-4 p-4`}>
         <h2 className="font-display text-lg font-bold uppercase">Đang mượn — cần theo dõi</h2>
         {borrowed.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--muted)]">Không có vũ khí đang mượn.</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">Không có xe đang mượn.</p>
         ) : (
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {borrowed.map((l) => (

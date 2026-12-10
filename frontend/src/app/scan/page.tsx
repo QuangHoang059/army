@@ -22,7 +22,9 @@ import { api } from '@/lib/api';
 import { daysUntil, fmtDate, fmtDateTime, fmtMonth } from '@/lib/date';
 import { RETURN_WEAPON_STATUSES, VEHICLE_FIELDS, type WeaponDetail, type WeaponStatus } from '@/lib/types';
 
-const QUICK = ['QRCB-001', 'QRCB-004', 'QRCB-021', 'QRCB-033'];
+const QUICK = ['QRCB-001', 'QRCB-002', 'QRCB-003', 'QRCB-004'];
+const nf = (n: number) => n.toLocaleString('vi-VN');
+const vnd = (n: number) => `${nf(Math.round(n))} đ`;
 
 export default function ScanPage() {
   return (
@@ -41,7 +43,7 @@ function Scan() {
   const [detail, setDetail] = useState<WeaponDetail | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  // Điện thoại: thẻ thông tin nằm dưới khung camera → tự cuộn xuống khi quét ra vũ khí
+  // Điện thoại: thẻ thông tin nằm dưới khung camera → tự cuộn xuống khi quét ra xe
   useEffect(() => {
     if (detail?.id && window.innerWidth < 1024)
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -82,11 +84,11 @@ function Scan() {
   }, [code, weapons, setFlash, select]);
 
   const scan = (raw: string) => {
-    // Mã QR chứa nhiều dòng thông tin → lấy mã QRCB-xxx (hoặc số hiệu VN-xxx) trong đó
+    // Mã QR chứa nhiều dòng thông tin → lấy mã QRCB-xxx (hoặc biển số) trong đó
     const t = raw.trim().toUpperCase();
     // Tem mới: link .../w/<mã bí mật 24 ký tự> — máy chủ tra được theo mã này
     const c =
-      t.match(/\/W\/([0-9A-F]{24})\b/)?.[1].toLowerCase() || t.match(/QRCB-\d+/)?.[0] || t.match(/VN-\d+/)?.[0] || t;
+      t.match(/\/W\/([0-9A-F]{24})\b/)?.[1].toLowerCase() || t.match(/QRCB-\d+/)?.[0] || t;
     if (!c) return;
     setInput(c);
     setFlash(null);
@@ -97,7 +99,7 @@ function Scan() {
     <section>
       <PageTitle
         title="Quét QR"
-        sub="Dùng camera điện thoại hoặc nhập mã QRCB-xxx / số hiệu VN-xxx, hoặc chọn vũ khí trong danh sách."
+        sub="Dùng camera điện thoại hoặc nhập mã QRCB-xxx / biển số xe, hoặc chọn xe trong danh sách."
       />
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.3fr]">
         <div className="rounded-2xl border-4 border-dashed border-[var(--green)] bg-black p-4 text-center text-white">
@@ -116,7 +118,7 @@ function Scan() {
               </button>
             </div>
             <label className="mt-3 block text-left text-xs font-bold">
-              Hoặc chọn nhanh 1 vũ khí
+              Hoặc chọn nhanh 1 xe
               <select
                 value={detail?.code || ''}
                 onChange={(e) => {
@@ -125,7 +127,7 @@ function Scan() {
                 }}
                 className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-black"
               >
-                <option value="">— Chọn vũ khí —</option>
+                <option value="">— Chọn xe —</option>
                 {weapons.map((w) => (
                   <option key={w.id} value={w.code}>
                     {w.code} • {w.name} • {w.serial}
@@ -154,7 +156,7 @@ function Scan() {
               onPhoto={(img) => run(() => api.uploadPhoto(detail.id, img), `Đã cập nhật ảnh ${detail.code}.`)}
               onRetire={() => {
                 const reason = prompt(
-                  `Thanh lý / ngừng sử dụng ${detail.name} — ${detail.serial}.\nVũ khí sẽ ẩn khỏi danh sách nhưng GIỮ lịch sử (khôi phục lại được).\n\nLý do (bắt buộc):`,
+                  `Thanh lý / ngừng sử dụng ${detail.name} — ${detail.serial}.\nXe sẽ ẩn khỏi danh sách nhưng GIỮ lịch sử (khôi phục lại được).\n\nLý do (bắt buộc):`,
                 )?.trim();
                 if (reason === undefined) return;
                 if (!reason)
@@ -182,7 +184,7 @@ function Scan() {
               onDelete={async () => {
                 if (
                   !confirm(
-                    `Xoá hẳn ${detail.name} — ${detail.serial}? (Vũ khí chưa có lịch sử nào — dùng khi nhập nhầm.)`,
+                    `Xoá hẳn ${detail.name} — ${detail.serial}? (Xe chưa có lịch sử nào — dùng khi nhập nhầm.)`,
                   )
                 )
                   return;
@@ -197,8 +199,8 @@ function Scan() {
             <div className={`${card} flex items-center justify-center p-8 text-center`}>
               <div>
                 <QrIcon className="mx-auto text-[var(--muted)]" size={42} />
-                <p className="mt-2 font-bold">Chưa có vũ khí được quét</p>
-                <p className="text-sm text-[var(--muted)]">Nhập mã hoặc chọn vũ khí để hiện thẻ thông tin chi tiết.</p>
+                <p className="mt-2 font-bold">Chưa có xe được quét</p>
+                <p className="text-sm text-[var(--muted)]">Nhập mã hoặc chọn xe để hiện thẻ thông tin chi tiết.</p>
               </div>
             </div>
           )}
@@ -232,12 +234,22 @@ function WeaponCard({
   const active = !w.retired;
   const d = daysUntil(w.next);
   const info: [string, React.ReactNode][] = [
-    ['Số hiệu súng', w.serial],
+    ['Biển số xe', w.serial],
     ['Mã QR', w.code],
     ['Loại', w.type],
     ['Đơn vị quản lý', w.unit],
     ['Người chịu trách nhiệm', w.responsible],
-    ...VEHICLE_FIELDS.filter((f) => w[f.key]).map((f): [string, React.ReactNode] => [
+    ['Số km đồng hồ', `${nf(w.odometer ?? 0)} km`],
+    ...(w.fuelRate ? ([['Mức tiêu hao', `${w.fuelRate} lít/100km`]] as [string, React.ReactNode][]) : []),
+    ...(w.nextMaintKm
+      ? ([[
+          'Bảo dưỡng theo km',
+          <span key="k" className={(w.odometer ?? 0) >= w.nextMaintKm ? 'text-[var(--red)]' : ''}>
+            tại {nf(w.nextMaintKm)} km ({(w.odometer ?? 0) >= w.nextMaintKm ? `quá ${nf(Math.round((w.odometer ?? 0) - w.nextMaintKm))} km` : `còn ${nf(Math.round(w.nextMaintKm - (w.odometer ?? 0)))} km`})
+          </span>,
+        ]] as [string, React.ReactNode][])
+      : []),
+    ...VEHICLE_FIELDS.filter((f) => f.kind !== 'number' && w[f.key]).map((f): [string, React.ReactNode] => [
       f.label,
       f.kind === 'month' ? fmtMonth(w[f.key]) : f.kind === 'date' ? fmtDate(w[f.key]) : w[f.key],
     ]),
@@ -261,7 +273,7 @@ function WeaponCard({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={w.photo}
-                alt="Ảnh vũ khí"
+                alt="Ảnh xe"
                 width={150}
                 className="rounded-xl border object-cover"
                 style={{ aspectRatio: '4 / 3' }}
@@ -323,6 +335,14 @@ function WeaponCard({
                 Ghi trả
               </Link>
             )}
+            {active && (
+              <Link
+                href={`/trips?weapon=${w.code}`}
+                className="rounded-lg bg-[var(--amber)] px-3 py-2 text-sm font-bold text-white"
+              >
+                Ghi chạy xe
+              </Link>
+            )}
             <button
               onClick={() => window.print()}
               className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-bold"
@@ -377,7 +397,7 @@ function WeaponCard({
                   <button
                     disabled={busy}
                     onClick={onDelete}
-                    title="Chỉ khi nhập nhầm — vũ khí chưa có lịch sử"
+                    title="Chỉ khi nhập nhầm — xe chưa có lịch sử"
                     className="flex items-center gap-1 rounded-full border border-red-300 px-3 py-1 text-xs font-bold text-[var(--red)] disabled:opacity-50"
                   >
                     <Trash2 size={13} /> Xoá hẳn
@@ -389,7 +409,40 @@ function WeaponCard({
         </div>
       </div>
 
+      {w.totals && (
+        <div className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+          {[
+            ['Số chuyến', nf(w.totals.trips)],
+            ['Quãng đường', `${nf(w.totals.km)} km`],
+            ['Nhiên liệu', `${nf(w.totals.liters)} lít`],
+            ['Chi phí nhiên liệu', vnd(w.totals.fuelCost)],
+            ['Chi phí sửa chữa', vnd(w.totals.maintCost)],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-xl bg-[var(--green-soft)] p-2">
+              <div className="text-xs text-[var(--muted)]">{k}</div>
+              <div className="font-bold">{v}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="rounded-xl border p-3 md:col-span-2">
+          <h3 className="font-bold">Lịch sử chạy xe</h3>
+          {!w.trips || w.trips.length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--muted)]">Chưa có chuyến nào.</p>
+          ) : (
+            w.trips.slice(0, 20).map((t) => (
+              <div key={t.id} className="mt-2 border-t pt-2 text-sm">
+                <b>{fmtDate(t.date)}</b> • {t.driver}{t.purpose ? ` • ${t.purpose}` : ''}
+                <div>
+                  {nf(t.km)} km • {nf(t.fuelLiters)} lít {t.fuelActual ? '(thực đổ)' : '(ước tính)'}
+                  {t.fuelCost > 0 && ` • ${vnd(t.fuelCost)}`}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
         <div className="rounded-xl border p-3">
           <h3 className="font-bold">Lịch sử bảo dưỡng</h3>
           {w.maintenance.length === 0 ? (
@@ -401,6 +454,8 @@ function WeaponCard({
                 <div>{m.content}</div>
                 <span className="text-xs">
                   Kết quả: {m.result} • Hạn tiếp theo: {fmtDate(m.nextDate)}
+                  {m.odometer ? ` • Tại ${nf(m.odometer)} km` : ''}
+                  {(m.cost ?? 0) > 0 ? ` • Chi phí: ${vnd(m.cost!)}` : ''}
                 </span>
                 {m.recordedBy && <div className="text-xs text-[var(--muted)]">Ghi bởi: {m.recordedBy}</div>}
               </div>

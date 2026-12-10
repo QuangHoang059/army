@@ -1,4 +1,4 @@
-import type { Alerts, AuditEntry, Check, CheckDetail, CheckItem, Backup, Contact, Loan, Message, Maintenance, PublicWeapon, Report, Role, Stats, User, Weapon, WeaponDetail, WeaponType } from './types';
+import type { FleetSummary, Trip, Alerts, AuditEntry, Check, CheckDetail, CheckItem, Backup, Contact, Loan, Message, Maintenance, PublicWeapon, Report, Role, Stats, User, Weapon, WeaponDetail, WeaponType } from './types';
 
 /** Phát ra khi API trả 401 (phiên hết hạn / bị khoá) → AuthProvider đưa về trang đăng nhập. */
 export const AUTH_EXPIRED_EVENT = 'auth:expired';
@@ -61,6 +61,22 @@ export const api = {
   stats: () => request<Stats>('/stats'),
   alerts: () => request<Alerts>('/alerts'),
 
+  settings: () => request<{ maintIntervalDays: number }>('/settings'),
+  saveSettings: (s: { maintIntervalDays: number }) => put<{ maintIntervalDays: number }>('/settings', s),
+
+  // ---- Nhật ký chạy xe ----
+  trips: (f: { weapon?: string; from?: string; to?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v).map(([k, v]) => [k, String(v)])).toString();
+    return request<Trip[]>(`/trips${qs ? `?${qs}` : ''}`);
+  },
+  createTrip: (t: { weaponCode: string; date: string; driver: string; purpose?: string; km: number; fuelLiters?: number | ''; fuelPrice?: number | ''; note?: string; odometerAfter?: number | '' }) =>
+    post<Trip>('/trips', t),
+  deleteTrip: (id: number) => del(`/trips/${id}`),
+  tripSummary: (f: { from?: string; to?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+    return request<FleetSummary>(`/trips/summary${qs ? `?${qs}` : ''}`);
+  },
+
   weapons: (f: { q?: string; unit?: string; status?: string; retired?: '0' | '1' | 'all' } = {}) => {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
     return request<Weapon[]>(`/weapons${qs ? `?${qs}` : ''}`);
@@ -93,7 +109,7 @@ export const api = {
   deletePhoto: (id: number) => request<Weapon>(`/weapons/${id}/photo`, { method: 'DELETE' }),
 
   maintenance: () => request<Maintenance[]>('/maintenance'),
-  createMaintenance: (m: { weaponCode: string; date: string; content: string; worker: string; result: string }) =>
+  createMaintenance: (m: { weaponCode: string; date: string; content: string; worker: string; result: string; cost?: number | ''; odometer?: number | '' }) =>
     post<Maintenance>('/maintenance', m),
 
   loans: (status?: string) => request<Loan[]>(`/loans${status ? `?status=${encodeURIComponent(status)}` : ''}`),

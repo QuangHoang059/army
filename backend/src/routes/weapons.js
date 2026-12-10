@@ -1,8 +1,8 @@
 import express, { Router } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, EXTRA_FIELDS, UPLOAD_DIR, removePhoto, findWeaponType, weaponTypeNames, findUnitRow, unitNames, mapWeapon, mapMaint, mapLoan, MAINT_SELECT, LOAN_SELECT } from '../db.js';
-import { MAINT_INTERVAL_DAYS, WEAPON_STATUSES } from '../constants.js';
+import { db, EXTRA_FIELDS, NUM_FIELDS, mapTrip, TRIP_SELECT, UPLOAD_DIR, removePhoto, findWeaponType, weaponTypeNames, findUnitRow, unitNames, mapWeapon, mapMaint, mapLoan, MAINT_SELECT, LOAN_SELECT } from '../db.js';
+import { WEAPON_STATUSES } from '../constants.js';
 import { adminForWrites, loginRedirect } from '../auth.js';
 import { audit, diff } from '../audit.js';
 import { addDays, todayStr, isDate, HttpError, str, ah } from '../utils.js';
@@ -11,6 +11,7 @@ const r = Router();
 
 export const CODE_RE = /^QRCB-\d{3,}$/;
 const EXTRA_KEYS = Object.keys(EXTRA_FIELDS);
+const NUM_KEYS = Object.keys(NUM_FIELDS);
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // Tìm theo mã QR / số hiệu trước (số hiệu có thể toàn chữ số, vd 200174), không thấy mới thử theo id.
@@ -27,8 +28,8 @@ const findByIdOrCode = (key) => {
 // (đổi ảnh không cần in lại tem). Chưa đăng nhập → chuyển sang trang đăng nhập rồi quay lại.
 r.get('/:key/photo', loginRedirect, ah((req, res) => {
   const cur = findByIdOrCode(req.params.key);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
-  if (!cur.photo) throw new HttpError(404, 'Vũ khí này chưa có ảnh minh hoạ.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
+  if (!cur.photo) throw new HttpError(404, 'Xe này chưa có ảnh minh hoạ.');
   res.set('Cache-Control', 'no-store').redirect(302, `/api/uploads/${cur.photo}`);
 }));
 
@@ -41,13 +42,13 @@ function validateWeapon(body, { partial = false, currentUnit } = {}) {
   for (const f of fields) if (body[f] !== undefined) out[f] = str(body[f]);
 
   if (!partial) {
-    if (!out.name) throw new HttpError(400, 'Thiếu tên vũ khí.');
-    if (!out.serial) throw new HttpError(400, 'Thiếu số hiệu súng.');
+    if (!out.name) throw new HttpError(400, 'Thiếu tên xe.');
+    if (!out.serial) throw new HttpError(400, 'Thiếu biển số xe.');
     if (!out.responsible) throw new HttpError(400, 'Thiếu người chịu trách nhiệm.');
   }
   if (out.type !== undefined) {
     out.type = findWeaponType(out.type); // chuẩn hoá theo đúng tên trong danh mục
-    if (!out.type) throw new HttpError(400, 'Loại vũ khí không có trong danh mục. Admin thêm loại ở trang "Loại trang bị".');
+    if (!out.type) throw new HttpError(400, 'Loại xe không có trong danh mục. Admin thêm loại ở trang "Loại xe".');
   }
   // Đơn vị phải có trong danh mục; riêng khi sửa thì cho giữ nguyên đơn vị cũ (kể cả đã bị xoá khỏi danh mục)
   if (out.unit !== undefined && out.unit !== currentUnit) {
@@ -74,10 +75,18 @@ function validateWeapon(body, { partial = false, currentUnit } = {}) {
   for (const k of ['inspectDue', 'licenseDue'])
     if (out[k] && !MONTH_RE.test(out[k])) throw new HttpError(400, `${FIELD_LABEL[k]} không hợp lệ (tháng/năm).`);
   if (out.receivedDate && !isDate(out.receivedDate)) throw new HttpError(400, 'Ngày nhận xe không hợp lệ.');
+  if (out.insuranceDue && !isDate(out.insuranceDue)) throw new HttpError(400, 'Hạn bảo hiểm không hợp lệ.');
+  // Số liệu vận hành: số km, mức tiêu hao (lít/100km), chu kỳ bảo dưỡng theo km
+  for (const k of NUM_KEYS) {
+    if (body[k] === undefined || body[k] === '') continue;
+    const n = Number(body[k]);
+    if (!Number.isFinite(n) || n < 0 || n > 10_000_000) throw new HttpError(400, `${FIELD_LABEL[k]} phải là số không âm.`);
+    out[k] = Math.round(n * 10) / 10;
+  }
   return out;
 }
 
-/** Vũ khí đã thanh lý thì không sửa / ghi phiếu được (khôi phục trước). */
+/** Xe đã thanh lý thì không sửa / ghi phiếu được (khôi phục trước). */
 export function assertActive(w) {
   if (w.retired_at) throw new HttpError(409, `${w.name} (${w.serial}) đã thanh lý — admin khôi phục trước khi thao tác.`);
 }
@@ -91,13 +100,15 @@ const FIELD_LABEL = {
   inspectNo: 'Số giấy kiểm định', inspectDue: 'Hạn kiểm định', inspectUnit: 'Đơn vị kiểm định',
   licenseNo: 'Số GPLX', licenseDue: 'Hạn GPLX', licensePlace: 'Nơi cấp GPLX',
   receivedDate: 'Ngày nhận xe', decisionNo: 'Số quyết định', decisionSigner: 'Người ký quyết định',
+  insuranceNo: 'Số bảo hiểm', insuranceDue: 'Hạn bảo hiểm',
+  odometer: 'Số km đồng hồ', fuelRate: 'Mức tiêu hao (lít/100km)', maintKm: 'Chu kỳ bảo dưỡng (km)', lastMaintKm: 'Km lần bảo dưỡng gần nhất',
 };
 const describe = (changes) =>
   Object.entries(changes).map(([f, [a, b]]) => `${FIELD_LABEL[f] || f}: ${a ?? '—'} → ${b ?? '—'}`).join('; ');
 
 const historyCount = (id) =>
-  db.prepare('SELECT (SELECT COUNT(*) FROM maintenance WHERE weapon_id = ?) + (SELECT COUNT(*) FROM loans WHERE weapon_id = ?) AS n')
-    .get(id, id).n;
+  db.prepare('SELECT (SELECT COUNT(*) FROM maintenance WHERE weapon_id = ?) + (SELECT COUNT(*) FROM loans WHERE weapon_id = ?) + (SELECT COUNT(*) FROM trips WHERE weapon_id = ?) AS n')
+    .get(id, id, id).n;
 
 function nextCode() {
   const row = db.prepare("SELECT code FROM weapons WHERE code LIKE 'QRCB-%' ORDER BY CAST(substr(code, 6) AS INTEGER) DESC LIMIT 1").get();
@@ -108,12 +119,12 @@ function nextCode() {
 function uniqueError(e) {
   if (e && e.code === 'SQLITE_CONSTRAINT_UNIQUE') {
     if (e.message.includes('weapons.code')) return new HttpError(409, 'Mã QR đã tồn tại.');
-    if (e.message.includes('weapons.serial')) return new HttpError(409, 'Số hiệu súng đã tồn tại.');
+    if (e.message.includes('weapons.serial')) return new HttpError(409, 'Biển số xe đã tồn tại.');
   }
   return e;
 }
 
-// GET /api/weapons?q=&unit=&status=&retired=0|1|all  (mặc định chỉ vũ khí đang dùng)
+// GET /api/weapons?q=&unit=&status=&retired=0|1|all  (mặc định chỉ xe đang dùng)
 r.get('/', ah((req, res) => {
   const where = [];
   const retired = String(req.query.retired || '0');
@@ -138,7 +149,14 @@ r.get('/:key', ah((req, res) => {
   const historyN = historyCount(w.id);
   const maintenance = db.prepare(`${MAINT_SELECT} WHERE m.weapon_id = ? ORDER BY m.date DESC, m.id DESC`).all(w.id).map(mapMaint);
   const loans = db.prepare(`${LOAN_SELECT} WHERE l.weapon_id = ? ORDER BY l.borrow_at DESC, l.id DESC`).all(w.id).map(mapLoan);
-  res.json({ ...mapWeapon(w), maintenance, loans, deletable: historyN === 0 && w.status !== 'Đang mượn' });
+  const trips = db.prepare(`${TRIP_SELECT} WHERE t.weapon_id = ? ORDER BY t.date DESC, t.id DESC`).all(w.id).map(mapTrip);
+  const sum = db.prepare('SELECT COUNT(*) AS trips, COALESCE(SUM(km),0) AS km, COALESCE(SUM(fuel_liters),0) AS liters, COALESCE(SUM(fuel_cost),0) AS fuelCost FROM trips WHERE weapon_id = ?').get(w.id);
+  const maintCost = db.prepare('SELECT COALESCE(SUM(cost),0) AS n FROM maintenance WHERE weapon_id = ?').get(w.id).n;
+  res.json({
+    ...mapWeapon(w), maintenance, loans, trips,
+    totals: { ...sum, maintCost, totalCost: sum.fuelCost + maintCost },
+    deletable: historyN === 0 && w.status !== 'Đang mượn',
+  });
 }));
 
 // POST /api/weapons
@@ -157,13 +175,16 @@ r.post('/', ah((req, res) => {
     responsible: v.responsible,
     status: v.status || 'Tốt',
     last,
-    next: addDays(last, MAINT_INTERVAL_DAYS),
+    next: addDays(last, maintIntervalDays()),
     ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, v[k] || ''])),
+    ...Object.fromEntries(NUM_KEYS.map((k) => [k, v[k] || 0])),
   };
+  // Xe mới nhập: coi như vừa bảo dưỡng tại số km hiện tại
+  if (v.lastMaintKm === undefined) row.lastMaintKm = row.odometer;
   try {
     const id = db.transaction(() => {
-      const info = db.prepare(`INSERT INTO weapons (code,name,serial,type,unit,responsible,status,last_maint,next_maint,${Object.values(EXTRA_FIELDS).join(',')})
-        VALUES (@code,@name,@serial,@type,@unit,@responsible,@status,@last,@next,${EXTRA_KEYS.map((k) => '@' + k).join(',')})`).run(row);
+      const info = db.prepare(`INSERT INTO weapons (code,name,serial,type,unit,responsible,status,last_maint,next_maint,${Object.values(EXTRA_FIELDS).join(',')},${Object.values(NUM_FIELDS).join(',')})
+        VALUES (@code,@name,@serial,@type,@unit,@responsible,@status,@last,@next,${EXTRA_KEYS.map((k) => '@' + k).join(',')},${NUM_KEYS.map((k) => '@' + k).join(',')})`).run(row);
       audit(req.user, 'weapon.create', row.code, `Thêm ${row.name} — ${row.serial} (${row.type}, ${row.unit})`);
       return info.lastInsertRowid;
     })();
@@ -176,7 +197,7 @@ r.post('/', ah((req, res) => {
 // PUT /api/weapons/:id
 r.put('/:id', ah((req, res) => {
   const cur = findByIdOrCode(req.params.id);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
   assertActive(cur);
   const v = validateWeapon(req.body || {}, { partial: true, currentUnit: cur.unit });
   if (v.status !== undefined && v.status !== cur.status) {
@@ -197,19 +218,21 @@ r.put('/:id', ah((req, res) => {
     status: v.status ?? cur.status,
     last: v.last ?? cur.last_maint,
     ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, v[k] ?? cur[EXTRA_FIELDS[k]] ?? ''])),
+    ...Object.fromEntries(NUM_KEYS.map((k) => [k, v[k] ?? cur[NUM_FIELDS[k]] ?? 0])),
   };
   // Khi đổi ngày bảo dưỡng gần nhất -> tự tính lại hạn tiếp theo (trừ khi gửi rõ `next`)
-  merged.next = v.next || (v.last ? addDays(v.last, MAINT_INTERVAL_DAYS) : cur.next_maint);
+  merged.next = v.next || (v.last ? addDays(v.last, maintIntervalDays()) : cur.next_maint);
   const before = {
     ...cur, last: cur.last_maint, next: cur.next_maint,
     ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, cur[EXTRA_FIELDS[k]]])),
+    ...Object.fromEntries(NUM_KEYS.map((k) => [k, cur[NUM_FIELDS[k]]])),
   };
   const changes = diff(before, merged, Object.keys(FIELD_LABEL));
   if (!Object.keys(changes).length) return res.json(mapWeapon(cur));
   try {
     db.transaction(() => {
       db.prepare(`UPDATE weapons SET code=@code,name=@name,serial=@serial,type=@type,unit=@unit,responsible=@responsible,
-        status=@status,last_maint=@last,next_maint=@next,${EXTRA_KEYS.map((k) => `${EXTRA_FIELDS[k]}=@${k}`).join(',')},updated_at=datetime('now') WHERE id=@id`).run(merged);
+        status=@status,last_maint=@last,next_maint=@next,${[...EXTRA_KEYS.map((k) => `${EXTRA_FIELDS[k]}=@${k}`), ...NUM_KEYS.map((k) => `${NUM_FIELDS[k]}=@${k}`)].join(',')},updated_at=datetime('now') WHERE id=@id`).run(merged);
       const onlyStatus = Object.keys(changes).length === 1 && changes.status;
       audit(req.user, onlyStatus ? 'weapon.status' : 'weapon.update', merged.code, `${cur.code}: ${describe(changes)}`, changes);
     })();
@@ -222,9 +245,9 @@ r.put('/:id', ah((req, res) => {
 // POST /api/weapons/:id/retire { reason } — thanh lý / ngừng sử dụng: ẩn khỏi danh sách, GIỮ lịch sử
 r.post('/:id/retire', ah((req, res) => {
   const cur = findByIdOrCode(req.params.id);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
-  if (cur.retired_at) throw new HttpError(409, 'Vũ khí này đã thanh lý.');
-  if (cur.status === 'Đang mượn') throw new HttpError(409, 'Vũ khí đang được mượn — ghi trả trước khi thanh lý.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
+  if (cur.retired_at) throw new HttpError(409, 'Xe này đã thanh lý.');
+  if (cur.status === 'Đang mượn') throw new HttpError(409, 'Xe đang được mượn — ghi trả trước khi thanh lý.');
   const reason = str(req.body?.reason);
   if (!reason) throw new HttpError(400, 'Nhập lý do thanh lý / ngừng sử dụng.');
   if (reason.length > 200) throw new HttpError(400, 'Lý do tối đa 200 ký tự.');
@@ -236,11 +259,11 @@ r.post('/:id/retire', ah((req, res) => {
   res.json(mapWeapon(db.prepare('SELECT * FROM weapons WHERE id = ?').get(cur.id)));
 }));
 
-// POST /api/weapons/:id/restore — đưa vũ khí đã thanh lý trở lại sử dụng
+// POST /api/weapons/:id/restore — đưa xe đã thanh lý trở lại sử dụng
 r.post('/:id/restore', ah((req, res) => {
   const cur = findByIdOrCode(req.params.id);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
-  if (!cur.retired_at) throw new HttpError(409, 'Vũ khí này đang sử dụng, không cần khôi phục.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
+  if (!cur.retired_at) throw new HttpError(409, 'Xe này đang sử dụng, không cần khôi phục.');
   db.transaction(() => {
     db.prepare("UPDATE weapons SET retired_at = NULL, retired_reason = NULL, updated_at = datetime('now') WHERE id = ?").run(cur.id);
     audit(req.user, 'weapon.restore', cur.code, `Khôi phục ${cur.name} — ${cur.serial} trở lại sử dụng`);
@@ -251,7 +274,7 @@ r.post('/:id/restore', ah((req, res) => {
 // POST /api/weapons/:id/public-token — cấp link tem mới (tem cũ bị mất / lộ → link cũ hết hiệu lực)
 r.post('/:id/public-token', ah((req, res) => {
   const cur = findByIdOrCode(req.params.id);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
   db.transaction(() => {
     db.prepare("UPDATE weapons SET public_token = lower(hex(randomblob(12))), updated_at = datetime('now') WHERE id = ?").run(cur.id);
     audit(req.user, 'weapon.update', cur.code, `${cur.code}: cấp link tem QR mới (link cũ hết hiệu lực)`);
@@ -263,11 +286,11 @@ r.post('/:id/public-token', ah((req, res) => {
 // Đã có lịch sử thì phải dùng thanh lý để giữ sổ sách.
 r.delete('/:id', ah((req, res) => {
   const cur = findByIdOrCode(req.params.id);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
-  if (cur.status === 'Đang mượn') throw new HttpError(409, 'Vũ khí đang được mượn, không thể xoá.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
+  if (cur.status === 'Đang mượn') throw new HttpError(409, 'Xe đang được mượn, không thể xoá.');
   const n = historyCount(cur.id);
   if (n > 0)
-    throw new HttpError(409, `${cur.code} đã có ${n} phiếu bảo dưỡng / mượn — không xoá hẳn được, hãy dùng "Thanh lý" để giữ lịch sử.`);
+    throw new HttpError(409, `${cur.code} đã có ${n} phiếu bảo dưỡng / mượn / chạy xe — không xoá hẳn được, hãy dùng "Thanh lý" để giữ lịch sử.`);
   db.transaction(() => {
     db.prepare('DELETE FROM weapons WHERE id = ?').run(cur.id);
     audit(req.user, 'weapon.delete', cur.code, `Xoá hẳn ${cur.name} — ${cur.serial} (chưa có lịch sử)`);
@@ -289,7 +312,7 @@ r.put(
   express.raw({ type: Object.keys(PHOTO_TYPES), limit: '8mb' }),
   ah((req, res) => {
     const cur = findByIdOrCode(req.params.id);
-    if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
+    if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
     const ext = PHOTO_TYPES[req.headers['content-type']?.split(';')[0].trim()];
     if (!ext || !Buffer.isBuffer(req.body) || req.body.length < 12 || !isImage(req.body))
       throw new HttpError(400, 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.');
@@ -305,7 +328,7 @@ r.put(
 // DELETE /api/weapons/:id/photo
 r.delete('/:id/photo', ah((req, res) => {
   const cur = findByIdOrCode(req.params.id);
-  if (!cur) throw new HttpError(404, 'Không tìm thấy vũ khí.');
+  if (!cur) throw new HttpError(404, 'Không tìm thấy xe.');
   db.prepare("UPDATE weapons SET photo = NULL, updated_at = datetime('now') WHERE id = ?").run(cur.id);
   if (cur.photo) audit(req.user, 'weapon.photo', cur.code, `${cur.code}: xoá ảnh minh hoạ`);
 

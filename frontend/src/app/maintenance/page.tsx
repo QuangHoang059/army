@@ -7,9 +7,9 @@ import { useData } from '@/components/DataProvider';
 import { PageTitle, card, inputCls, labelCls } from '@/components/ui';
 import { api } from '@/lib/api';
 import { addDays, dayOffset, fmtDate } from '@/lib/date';
-import { MAINT_INTERVAL_DAYS, MAINT_RESULTS } from '@/lib/types';
+import { MAINT_RESULTS } from '@/lib/types';
 
-const empty = () => ({ weaponCode: '', date: dayOffset(0), content: '', worker: '', result: 'Đạt' });
+const empty = () => ({ weaponCode: '', date: dayOffset(0), content: '', worker: '', result: 'Đạt', cost: '', odometer: '' });
 
 export default function MaintenancePage() {
   return (
@@ -21,7 +21,7 @@ export default function MaintenancePage() {
 
 function Maintenance() {
   const params = useSearchParams();
-  const { weapons, maintenance, busy, run, setFlash } = useData();
+  const { weapons, maintenance, busy, run, setFlash, maintIntervalDays: MAINT_INTERVAL_DAYS } = useData();
   const [form, setForm] = useState(empty);
 
   useEffect(() => {
@@ -31,19 +31,19 @@ function Maintenance() {
 
   const submit = async () => {
     if (!form.weaponCode || !form.content.trim() || !form.worker.trim()) {
-      setFlash({ kind: 'error', text: 'Chọn vũ khí, nhập nội dung và người làm.' });
+      setFlash({ kind: 'error', text: 'Chọn xe, nhập nội dung và người làm.' });
       return;
     }
     const r = await run(
-      () => api.createMaintenance(form),
-      (m) => `Đã ghi bảo dưỡng ${m.weaponCode}. Ngày bảo dưỡng tiếp theo tự động: ${fmtDate(m.nextDate)}.`,
+      () => api.createMaintenance({ ...form, cost: form.cost === '' ? 0 : Number(form.cost), odometer: form.odometer === '' ? '' : Number(form.odometer) }),
+      (m) => `Đã ghi bảo dưỡng ${m.weaponCode}. Hạn bảo dưỡng tiếp theo: ${fmtDate(m.nextDate)}${m.odometer ? ` hoặc sau chu kỳ km kể từ ${m.odometer.toLocaleString('vi-VN')} km` : ''}.`,
     );
     if (r) setForm(empty());
   };
 
   return (
     <section>
-      <PageTitle title="Sổ Bảo dưỡng" sub={`Ngày bảo dưỡng tiếp theo tự động = ngày bảo dưỡng + ${MAINT_INTERVAL_DAYS} ngày.`} />
+      <PageTitle title="Sổ Bảo dưỡng" sub={`Hạn tiếp theo tự động = ngày bảo dưỡng + ${MAINT_INTERVAL_DAYS} ngày, hoặc đến chu kỳ km của xe (cái nào tới trước).`} />
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -52,9 +52,9 @@ function Maintenance() {
         className={`${card} mt-4 grid gap-3 p-4 md:grid-cols-2`}
       >
         <label className={labelCls}>
-          Vũ khí
+          Xe
           <select value={form.weaponCode} onChange={(e) => setForm({ ...form, weaponCode: e.target.value })} className={inputCls}>
-            <option value="">— Chọn vũ khí —</option>
+            <option value="">— Chọn xe —</option>
             {weapons.map((w) => (
               <option key={w.id} value={w.code}>
                 {w.name} • {w.serial} • {w.code}
@@ -78,7 +78,7 @@ function Maintenance() {
             value={form.content}
             onChange={(e) => setForm({ ...form, content: e.target.value })}
             rows={3}
-            placeholder="Ví dụ: Lau chùi nòng súng, tra dầu, kiểm tra lò xo…"
+            placeholder="Ví dụ: Thay dầu máy, lọc dầu, kiểm tra phanh, lốp…"
             className={inputCls}
           />
         </label>
@@ -93,6 +93,14 @@ function Maintenance() {
               <option key={r}>{r}</option>
             ))}
           </select>
+        </label>
+        <label className={labelCls}>
+          Số km đồng hồ lúc bảo dưỡng <span className="font-normal text-[var(--muted)]">(để trống = dùng số km hiện tại)</span>
+          <input type="number" min={0} step="any" value={form.odometer} onChange={(e) => setForm({ ...form, odometer: e.target.value })} className={inputCls} />
+        </label>
+        <label className={labelCls}>
+          Chi phí (đồng)
+          <input type="number" min={0} step={1000} value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} placeholder="0" className={inputCls} />
         </label>
         <div className="rounded-xl bg-[var(--green-soft)] p-3 text-sm font-bold">
           Ngày bảo dưỡng tiếp theo (tự động): {form.date ? fmtDate(addDays(form.date, MAINT_INTERVAL_DAYS)) : '—'}
@@ -115,6 +123,13 @@ function Maintenance() {
               <div className="mt-1 flex items-center gap-1 text-xs text-[var(--muted)]">
                 <CalendarDays size={13} /> {fmtDate(m.date)} • Người làm: {m.worker} • Kết quả: {m.result}
               </div>
+              {(m.cost ?? 0) > 0 || m.odometer ? (
+                <div className="text-xs text-[var(--muted)]">
+                  {m.odometer ? `Tại ${m.odometer.toLocaleString('vi-VN')} km` : ''}
+                  {m.odometer && (m.cost ?? 0) > 0 ? ' • ' : ''}
+                  {(m.cost ?? 0) > 0 ? `Chi phí: ${m.cost!.toLocaleString('vi-VN')} đ` : ''}
+                </div>
+              ) : null}
               {m.recordedBy && <div className="text-xs text-[var(--muted)]">Ghi bởi: {m.recordedBy}</div>}
             </div>
             <span className="rounded-lg bg-[var(--amber-soft)] px-3 py-2 text-sm font-bold">

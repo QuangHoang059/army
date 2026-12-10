@@ -9,7 +9,7 @@ const ins = db.prepare('INSERT INTO audit_log (user_id, actor, action, entity, s
 /**
  * @param {object|null} user   req.user
  * @param {string} action      vd 'weapon.create'
- * @param {string|null} entity mã vũ khí / username / tên loại
+ * @param {string|null} entity mã xe / username / tên loại
  * @param {string} summary     câu mô tả tiếng Việt
  * @param {object} [detail]
  */

@@ -57,13 +57,13 @@ function Loans() {
     return () => clearInterval(id);
   }, []);
 
-  // Chỉ cho xuất kho vũ khí "Tốt" và chưa quá hạn bảo dưỡng (backend cũng kiểm tra lại).
+  // Chỉ cho xuất kho xe "Tốt" và chưa quá hạn bảo dưỡng (backend cũng kiểm tra lại).
   const available = useMemo(() => weapons.filter((w) => LOANABLE_STATUSES.includes(w.status) && daysUntil(w.next) >= 0), [weapons]);
   const borrowed = loans.filter((l) => l.status === 'Đang mượn');
 
   const submit = async () => {
     if (!form.weaponCode || !form.borrower.trim()) {
-      setFlash({ kind: 'error', text: 'Chọn vũ khí và nhập người mượn.' });
+      setFlash({ kind: 'error', text: 'Chọn xe và nhập người mượn.' });
       return;
     }
     const r = await run(() => api.createLoan({ ...form, dueAt: form.dueAt || undefined }), (l) => `Đã ghi mượn ${l.weaponName} (${l.weaponCode}) cho ${l.borrower}.`);
@@ -79,7 +79,7 @@ function Loans() {
 
       <div className="mt-4 rounded-2xl border-2 border-[var(--red)] bg-[var(--red-soft)] p-4">
         <h2 className="flex items-center gap-2 font-bold text-[var(--red)]">
-          <Clock /> Đang mượn: {borrowed.length} vũ khí
+          <Clock /> Đang mượn: {borrowed.length} xe
         </h2>
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {borrowed.map((l) => (
@@ -106,7 +106,7 @@ function Loans() {
             </div>
           ))}
         </div>
-        {borrowed.length === 0 && <p className="text-sm">Không có vũ khí đang mượn.</p>}
+        {borrowed.length === 0 && <p className="text-sm">Không có xe đang mượn.</p>}
       </div>
 
       <form
@@ -117,9 +117,9 @@ function Loans() {
         className={`${card} mt-4 grid gap-3 p-4 md:grid-cols-2`}
       >
         <label className={labelCls}>
-          Vũ khí (chỉ hiện vũ khí sẵn sàng xuất kho)
+          Xe (chỉ hiện xe sẵn sàng xuất kho)
           <select value={form.weaponCode} onChange={(e) => setForm({ ...form, weaponCode: e.target.value })} className={inputCls}>
-            <option value="">— Chọn vũ khí —</option>
+            <option value="">— Chọn xe —</option>
             {/* Giữ lựa chọn từ trang Quét QR kể cả khi không sẵn sàng, để backend báo lý do */}
             {form.weaponCode && !available.some((w) => w.code === form.weaponCode) && (
               <option value={form.weaponCode}>{form.weaponCode} (không sẵn sàng)</option>
@@ -273,7 +273,7 @@ function ReturnDialog({
         }}
         className={`${card} w-full max-w-md p-5 shadow-xl`}
       >
-        <h3 className="font-display text-xl font-bold uppercase">Ghi trả vũ khí</h3>
+        <h3 className="font-display text-xl font-bold uppercase">Ghi trả xe</h3>
         <p className="mt-1 text-sm text-[var(--muted)]">
           {loan.weaponName} ({loan.weaponCode}) • {loan.borrower} • Mượn {fmtDateTime(loan.borrowAt)}
         </p>
@@ -292,7 +292,7 @@ function ReturnDialog({
           <input value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} className={inputCls} />
         </label>
         <label className={`${labelCls} mt-3 block`}>
-          Tình trạng vũ khí sau khi nhận lại
+          Tình trạng xe sau khi nhận lại
           <select
             value={weaponStatus}
             onChange={(e) => {
@@ -308,7 +308,7 @@ function ReturnDialog({
           </select>
           {weaponStatus !== 'Tốt' && (
             <span className="mt-1 block text-xs font-normal text-[var(--red)]">
-              Vũ khí sẽ chuyển sang “{weaponStatus}” — chưa cho mượn tiếp được. Ghi rõ hư hỏng ở ô ghi chú.
+              Xe sẽ chuyển sang “{weaponStatus}” — chưa cho mượn tiếp được. Ghi rõ hư hỏng ở ô ghi chú.
             </span>
           )}
         </label>

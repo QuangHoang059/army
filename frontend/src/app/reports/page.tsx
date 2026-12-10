@@ -161,15 +161,15 @@ export default function ReportsPage() {
 
           {/* Chưa trả */}
           <div className={`${card} mt-4 p-4`}>
-            <h2 className="font-display text-lg font-bold uppercase">Vũ khí đang mượn, chưa trả — {rep.unreturned.length}</h2>
+            <h2 className="font-display text-lg font-bold uppercase">Xe đang mượn, chưa trả — {rep.unreturned.length}</h2>
             {rep.unreturned.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--muted)]">Tất cả vũ khí đã được trả.</p>
+              <p className="mt-2 text-sm text-[var(--muted)]">Tất cả xe đã được trả.</p>
             ) : (
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead>
                     <tr>
-                      {['Mã QR', 'Vũ khí', 'Số hiệu', 'Người mượn', 'Mục đích', 'Mượn lúc', 'Đã mượn'].map((h) => (
+                      {['Mã QR', 'Xe', 'Số hiệu', 'Người mượn', 'Mục đích', 'Mượn lúc', 'Đã mượn'].map((h) => (
                         <th key={h} className={th}>
                           {h}
                         </th>
@@ -222,13 +222,13 @@ export default function ReportsPage() {
               </div>
             </div>
             {due.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--muted)]">Không có vũ khí quá hạn hoặc sắp đến hạn.</p>
+              <p className="mt-2 text-sm text-[var(--muted)]">Không có xe quá hạn hoặc sắp đến hạn.</p>
             ) : (
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead>
                     <tr>
-                      {['Mã QR', 'Vũ khí', 'Số hiệu', 'Đơn vị', 'Tình trạng', 'BD gần nhất', 'Hạn tiếp theo', 'Mức'].map((h) => (
+                      {['Mã QR', 'Xe', 'Số hiệu', 'Đơn vị', 'Tình trạng', 'BD gần nhất', 'Hạn tiếp theo', 'Mức'].map((h) => (
                         <th key={h} className={th}>
                           {h}
                         </th>
@@ -268,7 +268,7 @@ export default function ReportsPage() {
           <p className="mt-3 text-xs text-[var(--muted)]">
             File Excel gồm các sheet: Tổng hợp theo loại, theo đơn vị, Hoạt động trong kỳ, Đến hạn bảo dưỡng, Chưa trả, Sổ bảo dưỡng, Sổ mượn -
             trả trong kỳ, cùng các mẫu biểu: Sổ thực lực (thực lực đầu/cuối kỳ, tăng, giảm, thực lực ở các đơn vị), Lệnh nhập kho (mẫu
-            29/18/QK-ĐD) và Biên bản bàn giao vũ khí, khí tài (mẫu 11/18/QK-VK, mỗi lượt giao 1 trang) — có sẵn tiêu đề đơn vị và chỗ ký.
+            29/18/QK-ĐD) và Biên bản bàn giao xe, ô tô (mẫu 11/18/QK-VK, mỗi lượt giao 1 trang) — có sẵn tiêu đề đơn vị và chỗ ký.
           </p>
         </>
       )}

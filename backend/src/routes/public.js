@@ -4,8 +4,8 @@ import path from 'node:path';
 import { db, UPLOAD_DIR } from '../db.js';
 import { HttpError, ah } from '../utils.js';
 
-// Trang công khai khi quét tem QR bằng điện thoại: KHÔNG cần đăng nhập, CHỈ trả thông tin của đúng 1 vũ khí.
-// Không có lịch sử bảo dưỡng / mượn trả, không có thông tin tài khoản, không liệt kê được vũ khí khác.
+// Trang công khai khi quét tem QR bằng điện thoại: KHÔNG cần đăng nhập, CHỈ trả thông tin của đúng 1 xe.
+// Không có lịch sử bảo dưỡng / mượn trả, không có thông tin tài khoản, không liệt kê được xe khác.
 const r = Router();
 const TOKEN_RE = /^[0-9a-f]{24}$/;
 

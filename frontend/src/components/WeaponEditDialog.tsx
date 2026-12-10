@@ -7,19 +7,19 @@ import { VehicleFields } from '@/components/VehicleFields';
 import { card, inputCls, labelCls } from '@/components/ui';
 import { api } from '@/lib/api';
 import { addDays, fmtDate } from '@/lib/date';
-import { MAINT_INTERVAL_DAYS, VEHICLE_FIELDS, type VehicleInfo, type Weapon } from '@/lib/types';
+import { VEHICLE_FIELDS, type VehicleInfo, type Weapon } from '@/lib/types';
 
 const BASE_FIELDS = ['name', 'type', 'serial', 'unit', 'responsible', 'code', 'last'] as const;
 const FIELDS = [...BASE_FIELDS, ...VEHICLE_FIELDS.map((f) => f.key)];
 type Form = Pick<Weapon, (typeof BASE_FIELDS)[number]> & VehicleInfo;
 
-/** Hộp thoại sửa thông tin vũ khí (admin). Tình trạng đổi ở thẻ chi tiết / khi ghi mượn-trả, không sửa ở đây. */
+/** Hộp thoại sửa thông tin xe (admin). Tình trạng đổi ở thẻ chi tiết / khi ghi mượn-trả, không sửa ở đây. */
 export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => void }) {
-  const { types, units, busy, run, setFlash } = useData();
+  const { types, units, busy, run, setFlash, maintIntervalDays: MAINT_INTERVAL_DAYS } = useData();
   const init = useMemo<Form>(
     () => ({
       name: w.name, type: w.type, serial: w.serial, unit: w.unit, responsible: w.responsible, code: w.code, last: w.last,
-      ...(Object.fromEntries(VEHICLE_FIELDS.map((f) => [f.key, w[f.key] ?? ''])) as VehicleInfo),
+      ...(Object.fromEntries(VEHICLE_FIELDS.map((f) => [f.key, String(w[f.key] ?? '')])) as VehicleInfo),
     }),
     [w],
   );
@@ -63,7 +63,7 @@ export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => voi
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-bold uppercase">Sửa thông tin vũ khí</h2>
+            <h2 className="font-display text-xl font-bold uppercase">Sửa thông tin xe</h2>
             <p className="text-sm text-[var(--muted)]">
               {w.code} • {w.name} — {w.serial}
             </p>
@@ -74,7 +74,7 @@ export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => voi
         </div>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           <label className={labelCls}>
-            Tên vũ khí
+            Tên xe
             <input value={form.name} onChange={(e) => set('name', e.target.value)} className={inputCls} />
           </label>
           <label className={labelCls}>
@@ -87,7 +87,7 @@ export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => voi
             </select>
           </label>
           <label className={labelCls}>
-            Số hiệu súng
+            Biển số xe
             <input value={form.serial} onChange={(e) => set('serial', e.target.value)} className={inputCls} />
           </label>
           <label className={labelCls}>
@@ -129,11 +129,11 @@ export function WeaponEditDialog({ w, onClose }: { w: Weapon; onClose: () => voi
               {form.last !== init.last ? ' (tính lại)' : ''}
             </div>
           </div>
-          <VehicleFields value={form} onChange={set} defaultOpen={VEHICLE_FIELDS.some((f) => init[f.key])} />
+          <VehicleFields value={form} onChange={set} />
         </div>
         {form.code.trim().toUpperCase() !== init.code && (
           <p className="mt-3 rounded-lg bg-[var(--amber-soft)] p-2 text-sm font-semibold text-[var(--amber)]">
-            Đổi mã QR: tem cũ ({init.code}) sẽ không quét ra vũ khí này nữa — cần in và dán tem mới.
+            Đổi mã QR: tem cũ ({init.code}) sẽ không quét ra xe này nữa — cần in và dán tem mới.
           </p>
         )}
         <div className="mt-4 flex justify-end gap-2">

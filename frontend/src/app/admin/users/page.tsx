@@ -65,7 +65,7 @@ function Users() {
     <section>
       <PageTitle
         title="Tài khoản"
-        sub="Admin: thêm / sửa / xoá vũ khí, quản lý loại trang bị và tài khoản. User: xem, quét QR, ghi bảo dưỡng, ghi mượn — trả."
+        sub="Admin: thêm / sửa / xoá xe, quản lý loại xe và tài khoản. User: xem, quét QR, ghi bảo dưỡng, ghi mượn — trả."
       />
 
       <form onSubmit={add} className={`${card} mt-4 grid gap-3 p-4 md:grid-cols-4`}>

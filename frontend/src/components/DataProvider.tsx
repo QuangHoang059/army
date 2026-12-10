@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import type { Alerts, Loan, Maintenance, Stats, Weapon, WeaponType } from '@/lib/types';
+import { MAINT_INTERVAL_DAYS, type Alerts, type Loan, type Maintenance, type Stats, type Weapon, type WeaponType } from '@/lib/types';
 
 interface Flash {
   kind: 'ok' | 'error';
@@ -14,11 +14,13 @@ interface DataCtx {
   maintenance: Maintenance[];
   loans: Loan[];
   stats: Stats | null;
-  /** Danh mục loại vũ khí (admin quản lý ở trang Loại trang bị) */
+  /** Danh mục loại xe (admin quản lý ở trang Loại xe) */
   types: WeaponType[];
-  /** Danh mục đơn vị quản lý (admin quản lý ở trang Đơn vị quản lý); count = số vũ khí */
+  /** Danh mục đơn vị quản lý (admin quản lý ở trang Đơn vị quản lý); count = số xe */
   units: WeaponType[];
   alerts: Alerts;
+  /** Chu kỳ bảo dưỡng (ngày) do admin đặt */
+  maintIntervalDays: number;
   loading: boolean;
   error: string | null;
   busy: boolean;
@@ -39,13 +41,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [types, setTypes] = useState<WeaponType[]>([]);
   const [units, setUnits] = useState<WeaponType[]>([]);
   const [alerts, setAlerts] = useState<Alerts>({ overdue: [], soon: [], loansOverdue: [] });
+  const [maintIntervalDays, setMaintIntervalDays] = useState(MAINT_INTERVAL_DAYS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<Flash | null>(null);
 
   const fetchAll = useCallback(async () => {
-    const [w, m, l, s, a, t, u] = await Promise.all([
+    const [w, m, l, s, a, t, u, cfg] = await Promise.all([
       api.weapons(),
       api.maintenance(),
       api.loans(),
@@ -53,7 +56,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       api.alerts(),
       api.weaponTypes(),
       api.units(),
+      api.settings(),
     ]);
+    setMaintIntervalDays(cfg.maintIntervalDays);
     setWeapons(w);
     setMaintenance(m);
     setLoans(l);
@@ -98,7 +103,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ weapons, maintenance, loans, stats, types, units, alerts, loading, error, busy, flash, reload, setFlash, run }}
+      value={{ weapons, maintenance, loans, stats, types, units, alerts, maintIntervalDays, loading, error, busy, flash, reload, setFlash, run }}
     >
       {children}
     </Ctx.Provider>

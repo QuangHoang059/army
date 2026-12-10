@@ -1,5 +1,5 @@
-// Kiểm đếm vũ khí bằng quét QR.
-// Bắt đầu 1 đợt → chụp danh sách vũ khí đang quản lý (theo đơn vị nếu chọn) → quét tem từng khẩu (hoặc tick tay)
+// Kiểm đếm xe bằng quét QR.
+// Bắt đầu 1 đợt → chụp danh sách xe đang quản lý (theo đơn vị nếu chọn) → quét tem từng khẩu (hoặc tick tay)
 // → kết thúc: lưu kết quả có / thiếu / đang mượn vào nhật ký.
 import { Router } from 'express';
 import { db } from '../db.js';
@@ -79,13 +79,13 @@ r.post('/', ah((req, res) => {
     const weapons = db
       .prepare(`SELECT id, status FROM weapons WHERE retired_at IS NULL ${unit ? 'AND unit = ?' : ''} ORDER BY code`)
       .all(...(unit ? [unit] : []));
-    if (!weapons.length) throw new HttpError(400, 'Không có vũ khí nào để kiểm đếm.');
+    if (!weapons.length) throw new HttpError(400, 'Không có xe nào để kiểm đếm.');
     const cid = db
       .prepare('INSERT INTO checks (note, unit, started_at, started_by) VALUES (?,?,?,?)')
       .run(note, unit, nowLocal(), actorName(req.user)).lastInsertRowid;
     const ins = db.prepare('INSERT INTO check_items (check_id, weapon_id, status_at_start) VALUES (?,?,?)');
     for (const w of weapons) ins.run(cid, w.id, w.status);
-    audit(req.user, 'check.start', `#${cid}`, `Bắt đầu kiểm đếm #${cid}${unit ? ` (${unit})` : ''}: ${weapons.length} vũ khí`);
+    audit(req.user, 'check.start', `#${cid}`, `Bắt đầu kiểm đếm #${cid}${unit ? ` (${unit})` : ''}: ${weapons.length} xe`);
     return cid;
   })();
   res.status(201).json(summary(id));
@@ -115,7 +115,7 @@ r.post('/:id/scan', ah((req, res) => {
   if (c.finishedAt) throw new HttpError(409, 'Đợt kiểm đếm này đã kết thúc.');
   const method = req.body?.method === 'tay' ? 'tay' : 'qr';
   const w = findWeapon(req.body?.key);
-  if (!w) throw new HttpError(404, 'Mã quét được không khớp vũ khí nào trong hệ thống.');
+  if (!w) throw new HttpError(404, 'Mã quét được không khớp xe nào trong hệ thống.');
   const row = db.prepare('SELECT * FROM check_items WHERE check_id = ? AND weapon_id = ?').get(c.id, w.id);
   if (!row) throw new HttpError(409, `${w.code} không thuộc danh sách của đợt kiểm đếm này (khác đơn vị hoặc đã thanh lý).`);
   const already = !!row.checked_at;

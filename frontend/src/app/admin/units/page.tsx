@@ -32,7 +32,7 @@ function Units() {
     <section>
       <PageTitle
         title="Danh mục đơn vị quản lý"
-        sub="Danh sách hiện trong ô “Đơn vị quản lý” khi thêm / sửa vũ khí. Đổi tên một đơn vị sẽ đổi luôn cho các vũ khí thuộc đơn vị đó."
+        sub="Danh sách hiện trong ô “Đơn vị quản lý” khi thêm / sửa xe. Đổi tên một đơn vị sẽ đổi luôn cho các xe thuộc đơn vị đó."
       />
 
       <form onSubmit={add} className={`${card} mt-4 flex flex-wrap gap-2 p-3`}>
@@ -72,7 +72,7 @@ function TypeRow({ t }: { t: WeaponType }) {
     if (!n || n === t.name) return setEditing(false);
     const ok = await run(
       () => api.renameUnit(t.id, n),
-      (r) => `Đã đổi "${t.name}" thành "${r.name}"${t.count ? ` (cập nhật ${t.count} vũ khí)` : ''}.`,
+      (r) => `Đã đổi "${t.name}" thành "${r.name}"${t.count ? ` (cập nhật ${t.count} xe)` : ''}.`,
     );
     if (ok) setEditing(false);
   };
@@ -99,7 +99,7 @@ function TypeRow({ t }: { t: WeaponType }) {
       ) : (
         <b className="min-w-0 flex-1">{t.name}</b>
       )}
-      <span className="rounded-full bg-[var(--green-soft)] px-2.5 py-1 text-xs font-bold">{t.count} vũ khí</span>
+      <span className="rounded-full bg-[var(--green-soft)] px-2.5 py-1 text-xs font-bold">{t.count} xe</span>
       {editing ? (
         <>
           <button onClick={save} disabled={busy} aria-label="Lưu" className="rounded-lg bg-[var(--green)] p-2 text-white disabled:opacity-50">
@@ -125,7 +125,7 @@ function TypeRow({ t }: { t: WeaponType }) {
             onClick={remove}
             disabled={busy || t.count > 0}
             aria-label={`Xoá ${t.name}`}
-            title={t.count > 0 ? 'Còn vũ khí thuộc đơn vị này (kể cả đã thanh lý) — không xoá được' : 'Xoá'}
+            title={t.count > 0 ? 'Còn xe thuộc đơn vị này (kể cả đã thanh lý) — không xoá được' : 'Xoá'}
             className="rounded-lg border border-red-300 p-2 text-[var(--red)] disabled:opacity-40"
           >
             <Trash2 size={16} />

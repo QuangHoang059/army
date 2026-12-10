@@ -1,4 +1,4 @@
-# Quản lý trang bị tại đơn vị (bản demo)
+# Quản lý xe, ô tô tại đơn vị (bản demo)
 
 Bản demo dựng lại từ `React Artifact.html` gồm **frontend Next.js** và **backend Node.js (Express) + SQLite**.
 
@@ -12,7 +12,7 @@ army/
 │   ├── src/server.js   khởi động API
 │   ├── src/db.js       schema SQLite (weapons, maintenance, loans)
 │   ├── src/routes/     weapons, maintenance, loans, stats/alerts
-│   ├── src/seed*.js    dữ liệu mẫu (36 vũ khí)
+│   ├── src/seed*.js    dữ liệu mẫu (16 xe, 74 chuyến chạy)
 │   └── data/army.db    file DB (tự tạo)
 └── frontend/           Next.js 15 + Tailwind 4 (cổng 3000)
     └── src/app/        / (tổng quan), /weapons, /scan, /maintenance, /loans, /alerts
@@ -97,3 +97,11 @@ Cấu hình: `backend/.env` (`PORT`, `DB_PATH`, `CORS_ORIGIN`, `UPLOAD_DIR`, `BA
 | POST | `/api/seed` | Nạp dữ liệu mẫu khi DB trống (admin) |
 
 Mọi API (trừ `/api/health` và `/api/auth/login`) đều cần đăng nhập. Thêm / sửa / xoá vũ khí và ảnh chỉ dành cho admin.
+
+## Tính năng quản lý xe
+
+- **Cảnh báo bảo dưỡng** theo thời gian (mặc định 180 ngày) **và theo km** (chu kỳ km đặt riêng cho từng xe; báo "sắp tới" khi còn dưới 500 km). Cấu hình ở `backend/src/constants.js`.
+- **Cảnh báo giấy tờ**: đăng kiểm, bảo hiểm, GPLX — báo trước 30 ngày và báo quá hạn (trang `/alerts`, dashboard, số trên menu).
+- **Hồ sơ xe điện tử**: quét QR / mở chi tiết xe để xem giấy tờ, số km, lịch sử chạy, bảo dưỡng (kèm km, chi phí), điều xe.
+- **Chạy xe - Nhiên liệu** (`/trips`): nhập quãng đường → ước lượng dầu = km × mức tiêu hao (lít/100km) / 100; nhập số lít thực đổ thì dùng số thực. Tự cộng dồn km đồng hồ và tổng hợp số chuyến, km, lít, tiền nhiên liệu, chi phí bảo dưỡng theo xe / khoảng ngày (`GET /api/trips/summary`).
+- Tên nội bộ (bảng `weapons`, `/api/weapons`, mã `QRCB-xxx`) giữ nguyên để tương thích dữ liệu cũ; chỉ giao diện đổi sang "xe".

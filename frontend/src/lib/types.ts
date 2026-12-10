@@ -8,8 +8,12 @@ export type WeaponStatus =
   | 'Đang mượn';
 export type LoanStatus = 'Đang mượn' | 'Đã trả';
 
-/** Thông tin riêng của xe — không bắt buộc, vũ khí thường để trống. month = YYYY-MM, date = YYYY-MM-DD. */
+/** Thông tin riêng của xe. month = YYYY-MM, date = YYYY-MM-DD. */
 export const VEHICLE_FIELDS = [
+  { key: 'odometer', label: 'Số km đồng hồ hiện tại (km)', kind: 'number', placeholder: '0' },
+  { key: 'fuelRate', label: 'Mức tiêu hao nhiên liệu (lít/100km)', kind: 'number', placeholder: '10' },
+  { key: 'maintKm', label: 'Chu kỳ bảo dưỡng theo km (km)', kind: 'number', placeholder: '5000' },
+  { key: 'lastMaintKm', label: 'Số km lần bảo dưỡng gần nhất (km)', kind: 'number', placeholder: '0' },
   { key: 'model', label: 'Kiểu xe', kind: 'text', placeholder: 'URAL 432007-10' },
   { key: 'frameNo', label: 'Số khung', kind: 'text', placeholder: '' },
   { key: 'engineNo', label: 'Số máy', kind: 'text', placeholder: '' },
@@ -18,6 +22,8 @@ export const VEHICLE_FIELDS = [
   { key: 'inspectNo', label: 'Số giấy kiểm định', kind: 'text', placeholder: '' },
   { key: 'inspectDue', label: 'Hạn kiểm định', kind: 'month', placeholder: '' },
   { key: 'inspectUnit', label: 'Đơn vị kiểm định', kind: 'text', placeholder: 'd30' },
+  { key: 'insuranceNo', label: 'Số bảo hiểm', kind: 'text', placeholder: '' },
+  { key: 'insuranceDue', label: 'Hạn bảo hiểm', kind: 'date', placeholder: '' },
   { key: 'licenseNo', label: 'Số GPLX', kind: 'text', placeholder: '' },
   { key: 'licenseDue', label: 'Hạn GPLX', kind: 'month', placeholder: '' },
   { key: 'licensePlace', label: 'Nơi cấp GPLX', kind: 'text', placeholder: '' },
@@ -26,10 +32,17 @@ export const VEHICLE_FIELDS = [
   { key: 'decisionSigner', label: 'Người ký quyết định', kind: 'text', placeholder: '' },
 ] as const;
 export type VehicleKey = (typeof VEHICLE_FIELDS)[number]['key'];
+export type NumKey = 'odometer' | 'fuelRate' | 'maintKm' | 'lastMaintKm';
 export type VehicleInfo = Record<VehicleKey, string>;
 export const EMPTY_VEHICLE = Object.fromEntries(VEHICLE_FIELDS.map((f) => [f.key, ''])) as VehicleInfo;
 
-export interface Weapon extends Partial<VehicleInfo> {
+export interface Weapon extends Partial<Omit<VehicleInfo, NumKey>> {
+  odometer?: number;
+  fuelRate?: number;
+  maintKm?: number;
+  lastMaintKm?: number;
+  /** Mốc km bảo dưỡng tiếp theo (null nếu chưa đặt chu kỳ km) */
+  nextMaintKm?: number | null;
   id: number;
   code: string;
   name: string;
@@ -60,6 +73,8 @@ export interface Maintenance {
   worker: string;
   result: string;
   nextDate: string;
+  cost?: number;
+  odometer?: number | null;
   /** Tài khoản đã ghi */
   recordedBy?: string | null;
 }
@@ -133,9 +148,43 @@ export interface PublicWeapon {
   hasPhoto: boolean;
 }
 
+/** Một chuyến chạy xe: nhập km → nhiên liệu được ước tính theo định mức, hoặc nhập số lít thực. */
+export interface Trip {
+  id: number;
+  weaponId: number;
+  weaponCode: string;
+  weaponName: string;
+  weaponSerial: string;
+  date: string;
+  driver: string;
+  purpose: string;
+  km: number;
+  fuelLiters: number;
+  /** true = số lít thực tế; false = ước tính theo định mức */
+  fuelActual: boolean;
+  fuelCost: number;
+  note: string;
+  recordedBy?: string | null;
+}
+
+export interface VehicleTotals { trips: number; km: number; liters: number; fuelCost: number; maintCost: number; totalCost: number }
+
+export interface FleetVehicle {
+  code: string; name: string; serial: string; type: string; odometer: number;
+  trips: number; km: number; liters: number; fuelCost: number; maintCost: number; totalCost: number;
+  avgLPer100: number | null;
+}
+export interface FleetSummary {
+  totals: VehicleTotals;
+  perVehicle: FleetVehicle[];
+  monthly: { month: string; trips: number; km: number; liters: number; fuelCost: number }[];
+}
+
 export interface WeaponDetail extends Weapon {
   maintenance: Maintenance[];
   loans: Loan[];
+  trips?: Trip[];
+  totals?: VehicleTotals;
   /** Xoá hẳn được (chưa có lịch sử nào) — ngược lại chỉ thanh lý */
   deletable?: boolean;
 }
@@ -150,6 +199,10 @@ export interface Stats {
   over: number;
   /** Phiếu mượn quá giờ hẹn trả */
   loansOverdue?: number;
+  kmOver?: number;
+  kmSoon?: number;
+  docsExpired?: number;
+  docsSoon?: number;
   byType: { type: string; count: number }[];
 }
 
@@ -157,6 +210,15 @@ export interface Alerts {
   overdue: Weapon[];
   soon: Weapon[];
   loansOverdue?: Loan[];
+  /** Quá / sắp tới kỳ bảo dưỡng theo km */
+  kmOverdue?: (Weapon & { kmLeft: number })[];
+  kmSoon?: (Weapon & { kmLeft: number })[];
+  /** Giấy tờ (đăng kiểm, bảo hiểm, GPLX) quá hạn / sắp hết hạn */
+  docsExpired?: DocAlert[];
+  docsSoon?: DocAlert[];
+}
+export interface DocAlert {
+  weaponCode: string; weaponName: string; serial: string; doc: string; due: string; dueDate: string; daysLeft: number;
 }
 
 /** Một đợt kiểm đếm bằng quét QR */
@@ -197,8 +259,9 @@ export const STATUSES: WeaponStatus[] = ['Tốt', 'Đang bảo dưỡng', ...GRA
 /** Chỉ được xuất kho cho mượn khi ở các tình trạng này */
 export const LOANABLE_STATUSES: WeaponStatus[] = ['Tốt', 'Phân cấp 2'];
 export const MAINT_RESULTS = ['Đạt', 'Đang theo dõi', 'Chưa đạt'];
-export const LOAN_PURPOSES = ['Gác', 'Huấn luyện', 'Diễn tập', 'Nhiệm vụ khác'];
-export const MAINT_INTERVAL_DAYS = 30;
+export const LOAN_PURPOSES = ['Công tác', 'Huấn luyện', 'Diễn tập', 'Nhiệm vụ khác'];
+export const MAINT_INTERVAL_DAYS = 180;
+export const DEFAULT_MAINT_KM = 5000;
 
 export type Role = 'admin' | 'user';
 
@@ -213,14 +276,14 @@ export interface User {
   createdAt: string;
 }
 
-/** Loại vũ khí - trang bị (danh mục do admin quản lý). count = số vũ khí đang thuộc loại này. */
+/** Loại xe, ô tô (danh mục do admin quản lý). count = số xe đang thuộc loại này. */
 export interface WeaponType {
   id: number;
   name: string;
   count: number;
 }
 
-/** Tình trạng vũ khí khi nhận lại sau mượn */
+/** Tình trạng xe khi nhận lại sau mượn */
 export const RETURN_WEAPON_STATUSES: WeaponStatus[] = ['Tốt', 'Đang bảo dưỡng', ...GRADES];
 
 /** 1 dòng nhật ký thao tác */

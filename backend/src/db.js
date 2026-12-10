@@ -2,7 +2,7 @@ import { BACKEND_DIR } from './env.js';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_WEAPON_TYPES, UNITS } from './constants.js';
+import { DEFAULT_WEAPON_TYPES, MAINT_INTERVAL_DAYS, UNITS } from './constants.js';
 
 export const DB_PATH = path.resolve(BACKEND_DIR, process.env.DB_PATH || './data/army.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -76,14 +76,14 @@ CREATE TABLE IF NOT EXISTS audit_log (
   user_id    INTEGER,                                  -- không FK: giữ nhật ký kể cả khi xoá tài khoản
   actor      TEXT NOT NULL,                            -- "Họ tên (username)" tại thời điểm thao tác
   action     TEXT NOT NULL,                            -- vd weapon.update, loan.return
-  entity     TEXT,                                     -- mã vũ khí / tên đăng nhập / tên loại
+  entity     TEXT,                                     -- mã xe / tên đăng nhập / tên loại
   summary    TEXT NOT NULL,
   detail     TEXT                                      -- JSON (vd các trường đã đổi)
 );
 CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);
 `);
 
-// ---- Tài khoản, phiên đăng nhập, danh mục loại vũ khí ----
+// ---- Tài khoản, phiên đăng nhập, danh mục loại xe ----
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,7 +120,7 @@ if (db.prepare('SELECT COUNT(*) AS n FROM weapon_types').get().n === 0) {
   })();
 }
 
-/** Danh sách tên loại vũ khí hiện có (theo thứ tự tạo). */
+/** Danh sách tên loại xe hiện có (theo thứ tự tạo). */
 export const weaponTypeNames = () => db.prepare('SELECT name FROM weapon_types ORDER BY id').pluck().all();
 // SQLite NOCASE chỉ gộp hoa/thường cho chữ ASCII → so sánh tiếng Việt (Ố/ố, Á/á…) làm ở JS.
 export const typeKey = (s) => String(s).normalize('NFC').toLocaleLowerCase('vi');
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS units (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `);
-// Lần đầu tạo bảng: nạp danh sách mặc định (constants.UNITS). Đơn vị cũ đang gán cho vũ khí vẫn giữ nguyên trên vũ khí đó.
+// Lần đầu tạo bảng: nạp danh sách mặc định (constants.UNITS). Đơn vị cũ đang gán cho xe vẫn giữ nguyên trên xe đó.
 if (db.prepare('SELECT COUNT(*) AS n FROM units').get().n === 0) {
   const ins = db.prepare('INSERT OR IGNORE INTO units (name) VALUES (?)');
   db.transaction(() => UNITS.forEach((u) => ins.run(u)))();
@@ -148,7 +148,7 @@ export const unitNames = () => db.prepare('SELECT name FROM units ORDER BY id').
 /** Đơn vị trùng tên (không phân biệt hoa thường, kể cả chữ có dấu) → { id, name }, hoặc undefined. */
 export const findUnitRow = (name) => db.prepare('SELECT id, name FROM units').all().find((u) => typeKey(u.name) === typeKey(name));
 
-// ---- Thư mục lưu ảnh vũ khí ----
+// ---- Thư mục lưu ảnh xe ----
 export const UPLOAD_DIR = path.resolve(BACKEND_DIR, process.env.UPLOAD_DIR || path.join(path.dirname(DB_PATH), 'uploads'));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
@@ -161,7 +161,7 @@ export const clearUploads = () => {
   for (const f of fs.readdirSync(UPLOAD_DIR)) fs.rmSync(path.join(UPLOAD_DIR, f), { force: true });
 };
 
-// ---- Thông tin riêng của xe (không bắt buộc; vũ khí thường để trống). Tên trường API → tên cột ----
+// ---- Thông tin riêng của xe (không bắt buộc; xe thường để trống). Tên trường API → tên cột ----
 export const EXTRA_FIELDS = {
   model: 'model',                    // kiểu xe, vd URAL 432007-10
   frameNo: 'frame_no',               // số khung
@@ -177,8 +177,70 @@ export const EXTRA_FIELDS = {
   receivedDate: 'received_date',     // ngày nhận xe, YYYY-MM-DD
   decisionNo: 'decision_no',         // số quyết định
   decisionSigner: 'decision_signer', // người ký quyết định
+  insuranceNo: 'insurance_no',       // số hợp đồng / giấy bảo hiểm
+  insuranceDue: 'insurance_due',     // hạn bảo hiểm, YYYY-MM-DD
 };
 addColumns('weapons', Object.values(EXTRA_FIELDS).map((c) => [c, "TEXT NOT NULL DEFAULT ''"]));
+
+// ---- Số liệu vận hành của xe (số, mặc định 0). Tên trường API → tên cột ----
+export const NUM_FIELDS = {
+  odometer: 'odometer',          // số km đồng hồ hiện tại
+  fuelRate: 'fuel_rate',         // mức tiêu hao định mức, lít / 100 km (dùng để ước tính dầu)
+  maintKm: 'maint_km',           // chu kỳ bảo dưỡng theo km (0 = không theo dõi theo km)
+  lastMaintKm: 'last_maint_km',  // số km tại lần bảo dưỡng gần nhất
+};
+addColumns('weapons', Object.values(NUM_FIELDS).map((c) => [c, 'REAL NOT NULL DEFAULT 0']));
+addColumns('maintenance', [['cost', 'REAL NOT NULL DEFAULT 0'], ['odometer', 'REAL']]);
+
+// ---- Nhật ký chạy xe: nhập số km → ước tính nhiên liệu (km × mức tiêu hao / 100) hoặc nhập số lít thực đổ ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS trips (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  weapon_id     INTEGER NOT NULL REFERENCES weapons(id) ON DELETE CASCADE,
+  date          TEXT NOT NULL,                 -- YYYY-MM-DD
+  driver        TEXT NOT NULL,
+  purpose       TEXT NOT NULL DEFAULT '',
+  km            REAL NOT NULL,
+  fuel_liters   REAL NOT NULL DEFAULT 0,
+  fuel_actual   INTEGER NOT NULL DEFAULT 0,    -- 1 = số lít thực tế, 0 = ước tính theo định mức
+  fuel_cost     REAL NOT NULL DEFAULT 0,       -- thành tiền nhiên liệu (đồng), 0 nếu chưa nhập giá
+  note          TEXT NOT NULL DEFAULT '',
+  recorded_by   TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_trips_weapon ON trips(weapon_id, date);
+CREATE INDEX IF NOT EXISTS idx_trips_date ON trips(date);
+`);
+
+// ---- Cài đặt do admin chỉnh (key/value) ----
+db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+/** Chu kỳ bảo dưỡng theo ngày: admin đặt, chưa đặt thì dùng mặc định trong constants. */
+export function maintIntervalDays() {
+  const v = Number(db.prepare("SELECT value FROM settings WHERE key='maint_interval_days'").pluck().get());
+  return Number.isInteger(v) && v >= 1 ? v : MAINT_INTERVAL_DAYS;
+}
+
+export const mapTrip = (r) =>
+  r && {
+    id: r.id,
+    weaponId: r.weapon_id,
+    weaponCode: r.weapon_code,
+    weaponName: r.weapon_name,
+    weaponSerial: r.weapon_serial,
+    date: r.date,
+    driver: r.driver,
+    purpose: r.purpose,
+    km: r.km,
+    fuelLiters: r.fuel_liters,
+    fuelActual: !!r.fuel_actual,
+    fuelCost: r.fuel_cost,
+    note: r.note,
+    recordedBy: r.recorded_by || null,
+    createdAt: r.created_at,
+  };
+export const TRIP_SELECT = `
+  SELECT t.*, w.code AS weapon_code, w.name AS weapon_name, w.serial AS weapon_serial
+  FROM trips t JOIN weapons w ON w.id = t.weapon_id`;
 
 // ---- Row mappers (snake_case DB -> camelCase API) ----
 export const mapWeapon = (r) =>
@@ -199,6 +261,8 @@ export const mapWeapon = (r) =>
     retiredReason: r.retired_reason || null,
     publicToken: r.public_token || null,
     ...Object.fromEntries(Object.entries(EXTRA_FIELDS).map(([k, c]) => [k, r[c] || ''])),
+    ...Object.fromEntries(Object.entries(NUM_FIELDS).map(([k, c]) => [k, r[c] || 0])),
+    nextMaintKm: r.maint_km > 0 ? r.last_maint_km + r.maint_km : null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -214,6 +278,8 @@ export const mapMaint = (r) =>
     worker: r.worker,
     result: r.result,
     nextDate: r.next_date,
+    cost: r.cost || 0,
+    odometer: r.odometer ?? null,
     recordedBy: r.recorded_by || null,
     createdAt: r.created_at,
   };
@@ -249,7 +315,7 @@ addColumns('users', [['unit_label', "TEXT NOT NULL DEFAULT ''"]]);
 
 // ---- Migration: mã bí mật cho link công khai trên tem QR (/w/<token>) ----
 // Ngẫu nhiên 96 bit → không đoán / dò lần lượt được như QRCB-001, 002...
-// Trigger tự cấp mã cho vũ khí mới thêm; đổi mã QRCB không làm đổi link (không cần in lại tem).
+// Trigger tự cấp mã cho xe mới thêm; đổi mã QRCB không làm đổi link (không cần in lại tem).
 addColumns('weapons', [['public_token', 'TEXT']]);
 db.exec(`
   UPDATE weapons SET public_token = lower(hex(randomblob(12))) WHERE public_token IS NULL;
@@ -264,7 +330,7 @@ db.prepare("UPDATE weapons SET status = 'Phân cấp 5', updated_at = datetime('
 // ---- Migration: hẹn giờ trả cho phiếu mượn (quá giờ → cảnh báo) ----
 addColumns('loans', [['due_at', 'TEXT']]);
 
-// ---- Kiểm đếm vũ khí bằng quét QR: mỗi đợt kiểm đếm + danh sách vũ khí tại thời điểm bắt đầu ----
+// ---- Kiểm đếm xe bằng quét QR: mỗi đợt kiểm đếm + danh sách xe tại thời điểm bắt đầu ----
 db.exec(`
 CREATE TABLE IF NOT EXISTS checks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

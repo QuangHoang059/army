@@ -27,6 +27,8 @@ import {
   UserCog,
   Wrench,
   X,
+  Route,
+  Settings,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useData } from './DataProvider';
@@ -35,16 +37,18 @@ import { api } from '@/lib/api';
 
 const NAV = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/weapons', label: 'Vũ khí - Trang bị', icon: Package },
+  { href: '/weapons', label: 'Xe - Ô tô', icon: Package },
   { href: '/scan', label: 'Quét QR', icon: QrCode },
   { href: '/inventory', label: 'Kiểm đếm', icon: ClipboardCheck },
   { href: '/labels', label: 'In tem QR', icon: Printer },
+  { href: '/trips', label: 'Chạy xe - Nhiên liệu', icon: Route },
   { href: '/maintenance', label: 'Sổ Bảo dưỡng', icon: Wrench },
   { href: '/loans', label: 'Bàn giao / Mượn - Trả', icon: ArrowLeftRight },
   { href: '/alerts', label: 'Cảnh báo', icon: TriangleAlert },
   { href: '/reports', label: 'Báo cáo - Thống kê', icon: FileSpreadsheet },
   { href: '/messages', label: 'Tin nhắn', icon: MessageSquare },
-  { href: '/admin/types', label: 'Loại trang bị', icon: Tags, admin: true },
+  { href: '/admin/types', label: 'Loại xe', icon: Tags, admin: true },
+  { href: '/admin/settings', label: 'Cài đặt', icon: Settings, admin: true },
   { href: '/admin/units', label: 'Đơn vị quản lý', icon: Building2, admin: true },
   { href: '/admin/users', label: 'Tài khoản', icon: UserCog, admin: true },
   { href: '/admin/audit', label: 'Nhật ký', icon: History, admin: true },
@@ -125,8 +129,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const alertCount = (stats?.over || 0) + (stats?.soon || 0) + (stats?.loansOverdue || 0);
-  // Trang quản trị / tài khoản vẫn dùng được khi chưa có vũ khí nào
+  const alertCount = (stats?.over || 0) + (stats?.soon || 0) + (stats?.loansOverdue || 0) +
+    (stats?.kmOver || 0) + (stats?.kmSoon || 0) + (stats?.docsExpired || 0) + (stats?.docsSoon || 0);
+  // Trang quản trị / tài khoản vẫn dùng được khi chưa có xe nào
   const settingsPage = pathname.startsWith('/admin') || pathname === '/account' || pathname === '/messages';
   const empty = !loading && !error && weapons.length === 0 && !settingsPage;
 
@@ -139,10 +144,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate font-display text-lg font-bold uppercase leading-tight sm:text-2xl" title={user?.unitLabel}>
-              {user?.unitLabel || 'Quản lý Vũ khí - Trang bị'}
+              {user?.unitLabel || 'Quản lý Xe - Ô tô'}
             </div>
             <div className="text-[12px] font-semibold text-green-100 sm:text-sm">
-              Quản lý trang bị tại đơn vị {today && `• ${today}`}
+              Quản lý xe, ô tô tại đơn vị {today && `• ${today}`}
             </div>
           </div>
           <button
@@ -214,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </li>
               <li>• Mượn phải ghi giờ mượn — giờ trả.</li>
               <li>
-                • Vũ khí quá hạn: <b className="text-[var(--red)]">không xuất kho</b>.
+                • Xe quá hạn: <b className="text-[var(--red)]">không xuất kho</b>.
               </li>
             </ul>
           </div>
@@ -252,13 +257,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : empty ? (
             <div className="rounded-2xl border-2 border-dashed border-[var(--green)] bg-[var(--surface)] p-6 text-center">
               <Database className="mx-auto mb-2" size={36} />
-              <h2 className="font-display text-xl font-bold uppercase">Chưa có dữ liệu vũ khí</h2>
+              <h2 className="font-display text-xl font-bold uppercase">Chưa có dữ liệu xe</h2>
               <p className="mx-auto mt-1 max-w-[520px] text-sm text-[var(--muted)]">
-                Nạp bộ dữ liệu mẫu của Đại đội (36 vũ khí, 5 phiếu bảo dưỡng, 3 phiếu bàn giao) để bắt đầu demo, hoặc
-                vào “Vũ khí - Trang bị” để thêm thủ công.
+                Nạp bộ dữ liệu mẫu của Đại đội (36 xe, 5 phiếu bảo dưỡng, 3 phiếu bàn giao) để bắt đầu demo, hoặc
+                vào “Xe - Ô tô” để thêm thủ công.
               </p>
               {!isAdmin && (
-                <p className="mt-3 text-sm font-semibold">Liên hệ quản trị viên (admin) để nhập dữ liệu vũ khí.</p>
+                <p className="mt-3 text-sm font-semibold">Liên hệ quản trị viên (admin) để nhập dữ liệu xe.</p>
               )}
               <div className={`mt-4 flex-wrap justify-center gap-2 ${isAdmin ? 'flex' : 'hidden'}`}>
                 <button
@@ -270,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
                 {pathname !== '/weapons' && (
                   <Link href="/weapons" className="rounded-xl border px-5 py-3 font-bold">
-                    Thêm vũ khí
+                    Thêm xe
                   </Link>
                 )}
               </div>
@@ -282,7 +287,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           <footer className="no-print mt-6 border-t pt-4 text-center text-xs text-[var(--muted)]">
-            {user?.unitLabel ? `${user.unitLabel} • ` : ''}Quản lý trang bị tại đơn vị • Bảo dưỡng định kỳ 30 ngày
+            {user?.unitLabel ? `${user.unitLabel} • ` : ''}Quản lý xe, ô tô tại đơn vị • Bảo dưỡng định kỳ 30 ngày
           </footer>
         </main>
       </div>

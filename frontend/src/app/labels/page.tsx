@@ -7,10 +7,10 @@ import { useData } from '@/components/DataProvider';
 import { PageTitle, card, inputCls, labelCls, qrText, useSiteUrl } from '@/components/ui';
 import type { Weapon } from '@/lib/types';
 
-/** Cỡ tem (cm). 2×2: dán báng / ốp lót tay — chỉ QR + mã. 4×4: dán hòm / giá súng — thêm tên, số hiệu. */
+/** Cỡ tem (cm). 2×2: dán kính chắn gió / cửa xe — chỉ QR + mã. 4×4: dán thành xe — thêm tên, số hiệu. */
 const SIZES = {
-  2: { qr: 1.55, label: '2 × 2 cm (dán trên súng)' },
-  4: { qr: 2.9, label: '4 × 4 cm (dán giá / hòm súng)' },
+  2: { qr: 1.55, label: '2 × 2 cm (dán kính xe)' },
+  4: { qr: 2.9, label: '4 × 4 cm (dán thành xe)' },
 } as const;
 type Size = keyof typeof SIZES;
 
@@ -42,7 +42,7 @@ export default function LabelsPage() {
       <div className="no-print">
         <PageTitle
           title="In tem QR hàng loạt"
-          sub="Chọn vũ khí và cỡ tem rồi bấm In. Nên in trên giấy decal, bọc băng keo trong / ép plastic chống nước."
+          sub="Chọn xe và cỡ tem rồi bấm In. Nên in trên giấy decal, bọc băng keo trong / ép plastic chống nước."
         />
         <div className={`${card} mt-4 grid gap-3 p-4 md:grid-cols-4 md:items-end`}>
           <label className={labelCls}>
@@ -109,7 +109,7 @@ export default function LabelsPage() {
         {chosen.map((w) => (
           <Label key={w.id} w={w} size={size} siteUrl={siteUrl} />
         ))}
-        {!chosen.length && <p className="no-print p-4 text-sm text-gray-500">Chưa chọn vũ khí nào.</p>}
+        {!chosen.length && <p className="no-print p-4 text-sm text-gray-500">Chưa chọn xe nào.</p>}
       </div>
     </section>
   );

@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 
 // Trang công khai khi quét tem QR: không cho máy tìm kiếm lưu, không gửi link sang trang khác.
 export const metadata: Metadata = {
-  title: 'Thông tin vũ khí',
-  description: 'Thông tin vũ khí - trang bị',
+  title: 'Thông tin xe',
+  description: 'Thông tin xe, ô tô',
   robots: { index: false, follow: false, nocache: true },
   referrer: 'no-referrer',
 };

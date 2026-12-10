@@ -54,7 +54,7 @@ function Login() {
           </div>  
           <div>
             <div className="font-display text-lg font-bold uppercase leading-tight text-white">Đăng nhập</div>
-            <div className="text-xs font-semibold text-green-100">Quản lý trang bị tại đơn vị</div>
+            <div className="text-xs font-semibold text-green-100">Quản lý xe, ô tô tại đơn vị</div>
           </div>
         </div>
         <div className="grid gap-3 p-5">

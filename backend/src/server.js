@@ -1,7 +1,7 @@
 import './env.js';
 import express from 'express';
 import cors from 'cors';
-import { db, UPLOAD_DIR, weaponTypeNames, unitNames } from './db.js';
+import { db, maintIntervalDays, UPLOAD_DIR, weaponTypeNames, unitNames } from './db.js';
 import { seed } from './seed.js';
 import { ah } from './utils.js';
 import * as constants from './constants.js';
@@ -18,6 +18,8 @@ import system from './routes/system.js';
 import publicRoutes from './routes/public.js';
 import reports from './routes/reports.js';
 import checks from './routes/checks.js';
+import trips from './routes/trips.js';
+import settings from './routes/settings.js';
 import messages from './routes/messages.js';
 import { startAutoBackup } from './backup.js';
 import { ipGuard } from './ipguard.js';
@@ -42,9 +44,9 @@ app.use(authenticate);
 // ---- Không cần đăng nhập ----
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', auth);
-app.use('/api/public', publicRoutes); // trang tem QR công khai — chỉ thông tin 1 vũ khí
+app.use('/api/public', publicRoutes); // trang tem QR công khai — chỉ thông tin 1 xe
 
-// ---- Ảnh vũ khí: cần đăng nhập. Tên file có timestamp nên cache lâu được (private: không cho proxy dùng chung) ----
+// ---- Ảnh xe: cần đăng nhập. Tên file có timestamp nên cache lâu được (private: không cho proxy dùng chung) ----
 app.use(
   '/api/uploads',
   loginRedirect,
@@ -62,7 +64,10 @@ app.get('/api/meta', requireAuth, (req, res) =>
     statuses: constants.WEAPON_STATUSES,
     maintResults: constants.MAINT_RESULTS,
     loanPurposes: constants.LOAN_PURPOSES,
-    maintIntervalDays: constants.MAINT_INTERVAL_DAYS,
+    maintIntervalDays: maintIntervalDays(),
+    defaultMaintKm: constants.DEFAULT_MAINT_KM,
+    soonKm: constants.SOON_KM,
+    docSoonDays: constants.DOC_SOON_DAYS,
     soonThresholdDays: constants.SOON_THRESHOLD_DAYS,
   }),
 );
@@ -72,6 +77,8 @@ app.use('/api/units', units);
 app.use('/api/weapons', weapons);
 app.use('/api/maintenance', requireAuth, maintenance);
 app.use('/api/loans', requireAuth, loans);
+app.use('/api/settings', requireAuth, settings); // xem: mọi người; sửa: admin
+app.use('/api/trips', requireAuth, trips); // nhật ký chạy xe: km → ước tính nhiên liệu
 app.use('/api/reports', requireAuth, reports); // báo cáo tuần / tháng + xuất Excel
 app.use('/api/checks', requireAuth, checks); // kiểm đếm bằng quét QR
 app.use('/api/messages', requireAuth, messages); // nhắn tin giữa các tài khoản

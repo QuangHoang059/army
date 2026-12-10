@@ -200,8 +200,8 @@ const TNR = (o = {}) => ({ name: 'Times New Roman', size: 12, ...o });
 const DOTS = '……………………';
 /** Phân cấp chất lượng từ tình trạng: Tốt = 1, "Phân cấp N" = N. Đang mượn / đang bảo dưỡng không lưu cấp → tính cấp 1. */
 const gradeOf = (status) => (status === 'Tốt' ? 1 : Number(/^Phân cấp (\d)/.exec(status || '')?.[1]) || 1);
-/** Đơn vị tính: súng → Khẩu, còn lại → Cái. */
-const dvtOf = (w) => (/súng|STV|K54|AK|CKC|B40|B41|RPD|RPK|PK/i.test(`${w.type} ${w.name}`) ? 'Khẩu' : 'Cái');
+/** Đơn vị tính của xe. */
+const dvtOf = () => 'Chiếc';
 /** "Họ tên (username)" → "Họ tên" */
 const personName = (s) => (s || '').replace(/\s*\([^()]*\)$/, '');
 const dateWords = (d) => `ngày ${d.slice(8, 10)} tháng ${d.slice(5, 7)} năm ${d.slice(0, 4)}`;
@@ -246,7 +246,7 @@ function twoRowHead(ws, startRow, cols) {
   return c - 1;
 }
 
-/** Mẫu SỔ THEO DÕI THỰC LỰC TRANG BỊ: Mã số | Tên trang bị | ĐVT | Phân cấp | Thực lực đầu kỳ | Tăng | Giảm | Thực lực cuối kỳ | Thực lực ở các đơn vị. */
+/** Mẫu SỔ THEO DÕI THỰC LỰC XE: Mã số | Tên xe | ĐVT | Phân cấp | Thực lực đầu kỳ | Tăng | Giảm | Thực lực cuối kỳ | Thực lực ở các đơn vị. */
 function sheetThucLuc(wb, rep, { unitLabel, author }) {
   const ws = wb.addWorksheet('Sổ thực lực', {
     pageSetup: { paperSize: 8, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -297,7 +297,7 @@ function sheetThucLuc(wb, rep, { unitLabel, author }) {
 
   const cols = [
     { header: 'Mã số', w: 8 },
-    { header: 'TÊN TRANG BỊ', w: 30 },
+    { header: 'TÊN XE', w: 30 },
     { header: 'Đơn vị tính', w: 8 },
     { header: 'Phân cấp', w: 8 },
     { header: `Thực lực\n${fmt(rep.from)}`, w: 11 },
@@ -310,7 +310,7 @@ function sheetThucLuc(wb, rep, { unitLabel, author }) {
   ws.columns = [...cols.slice(0, 8).map((c) => ({ width: c.w })), ...Array(Math.max(1, units.length)).fill({ width: 11 })];
 
   put(ws, 1, 1, Math.min(n, 4), unitLabel.toUpperCase(), { bold: true });
-  put(ws, 3, 1, n, 'SỔ THEO DÕI THỰC LỰC VŨ KHÍ - TRANG BỊ', { bold: true, size: 14 }, { horizontal: 'center' });
+  put(ws, 3, 1, n, 'SỔ THEO DÕI THỰC LỰC XE - Ô TÔ', { bold: true, size: 14 }, { horizontal: 'center' });
   put(ws, 4, 1, n, `${rep.label} (từ ${fmt(rep.from)} đến ${fmt(rep.to)})`, { italic: true }, { horizontal: 'center' });
   const head = 6;
   twoRowHead(ws, head, cols);
@@ -379,7 +379,7 @@ function sheetNhapKho(wb, rep, { unitLabel, author }) {
   ws.getRow(3).height = 26;
   put(ws, 5, 1, 5, `Căn cứ: ${DOTS}${DOTS}`);
   put(ws, 5, 6, 8, 'Đơn vị nhập: Kho');
-  put(ws, 6, 1, 5, `Về việc: Thu hồi / nhập mới vũ khí - trang bị ${rep.label.toLowerCase()}`);
+  put(ws, 6, 1, 5, `Về việc: Thu hồi / nhập mới xe, ô tô ${rep.label.toLowerCase()}`);
   put(ws, 6, 6, 8, `Đơn vị xuất: ${fromUnits || '…………'}`);
   put(ws, 7, 1, 5, `Giá trị đến ngày: ${dateWords(rep.to)}`);
   put(ws, 7, 6, 8, 'Đơn vị vận chuyển: …………');
@@ -418,7 +418,7 @@ function sheetNhapKho(wb, rep, { unitLabel, author }) {
   put(ws, r, 6, 8, 'CHỈ HUY ĐƠN VỊ', { bold: true }, { horizontal: 'center' });
 }
 
-/** Mẫu số 11/18/QK-VK — BIÊN BẢN BÀN GIAO VŨ KHÍ, KHÍ TÀI: mỗi lần giao (người nhận + ngày) trong kỳ là 1 biên bản (1 trang). */
+/** Mẫu số 11/18/QK-VK — BIÊN BẢN BÀN GIAO XE, Ô TÔ: mỗi lần giao (người nhận + ngày) trong kỳ là 1 biên bản (1 trang). */
 function sheetBanGiao(wb, rep, { unitLabel, author }) {
   const ws = wb.addWorksheet('Biên bản bàn giao', {
     pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -450,7 +450,7 @@ function sheetBanGiao(wb, rep, { unitLabel, author }) {
     put(ws, r, 3, 7, day ? `………, ${dateWords(day)}` : '………, ngày …… tháng …… năm ………', { italic: true, size: 11 }, { horizontal: 'center' });
     r += 2;
     put(ws, r++, 1, n, 'BIÊN BẢN', { bold: true, size: 14 }, { horizontal: 'center' });
-    put(ws, r++, 1, n, 'Bàn giao vũ khí, khí tài', { bold: true, underline: true }, { horizontal: 'center' });
+    put(ws, r++, 1, n, 'Bàn giao xe, ô tô', { bold: true, underline: true }, { horizontal: 'center' });
     r++;
     put(ws, r++, 1, n, `Theo lệnh ${DOTS}${DOTS}`);
     put(ws, r++, 1, n, `${day ? dateWords(day).replace(/^n/, 'N') : 'Ngày …… tháng …… năm ………'} về việc: ${first?.purpose || DOTS}`);
@@ -464,7 +464,7 @@ function sheetBanGiao(wb, rep, { unitLabel, author }) {
     put(ws, r++, 5, n, `Đơn vị: ${first ? [...new Set(loans.map((l) => l.unit))].join(', ') : DOTS}`);
     r++;
     put(ws, r++, 1, n, '1. NỘI DUNG BÀN GIAO VÀ TÌNH HÌNH SỐ LƯỢNG, CHẤT LƯỢNG', { bold: true }, { horizontal: 'center' });
-    ['STT', 'TÊN VŨ KHÍ, KHÍ TÀI', 'ĐVT', 'SỐ LƯỢNG', 'PHÂN CẤP', 'SỐ HIỆU', 'TÌNH TRẠNG CHẤT LƯỢNG\n(Tốt, xấu, hư hỏng, thiếu, đủ các chi tiết, bộ phận của vũ khí, khí tài)'].forEach(
+    ['STT', 'TÊN XE, Ô TÔ', 'ĐVT', 'SỐ LƯỢNG', 'PHÂN CẤP', 'SỐ HIỆU', 'TÌNH TRẠNG CHẤT LƯỢNG\n(Tốt, xấu, hư hỏng, thiếu, đủ các chi tiết, bộ phận của xe, ô tô)'].forEach(
       (h, k) => put(ws, r, k + 1, k + 1, h),
     );
     boxRange(ws, r, r, 1, n, { head: true });
@@ -523,13 +523,13 @@ r.get('/export.xlsx', ah(async (req, res) => {
 
   addSheet(wb, 'Tổng hợp theo loại', {
     ...base,
-    title: `BÁO CÁO SỐ LƯỢNG VŨ KHÍ - TRANG BỊ ${kind}`,
+    title: `BÁO CÁO SỐ LƯỢNG XE - Ô TÔ ${kind}`,
     sub: `${sub} — số liệu tại thời điểm lập: ${fmtDT(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString())}`,
-    ...groupSheet(rep.byType, 'Loại vũ khí - trang bị'),
+    ...groupSheet(rep.byType, 'Loại xe, ô tô'),
   });
   addSheet(wb, 'Tổng hợp theo đơn vị', {
     ...base,
-    title: `SỐ LƯỢNG VŨ KHÍ - TRANG BỊ THEO ĐƠN VỊ ${kind}`,
+    title: `SỐ LƯỢNG XE - Ô TÔ THEO ĐƠN VỊ ${kind}`,
     sub,
     ...groupSheet(rep.byUnit, 'Đơn vị quản lý'),
   });
@@ -549,22 +549,22 @@ r.get('/export.xlsx', ah(async (req, res) => {
       ...a.maintenanceByResult.map((x) => ({ k: `   – Kết quả "${x.result}"`, v: x.count })),
       { k: 'Lượt mượn / bàn giao', v: a.borrowed },
       { k: 'Lượt trả', v: a.returned },
-      { k: 'Vũ khí quá hạn bảo dưỡng (hiện tại)', v: rep.overdue },
-      { k: `Vũ khí sắp đến hạn bảo dưỡng trong ${SOON_THRESHOLD_DAYS} ngày (hiện tại)`, v: rep.soon },
-      { k: 'Vũ khí đang mượn chưa trả (hiện tại)', v: rep.unreturned.length },
-      { k: 'Vũ khí nhập mới', v: a.added },
-      { k: 'Vũ khí thanh lý', v: a.retired },
+      { k: 'Xe quá hạn bảo dưỡng (hiện tại)', v: rep.overdue },
+      { k: `Xe sắp đến hạn bảo dưỡng trong ${SOON_THRESHOLD_DAYS} ngày (hiện tại)`, v: rep.soon },
+      { k: 'Xe đang mượn chưa trả (hiện tại)', v: rep.unreturned.length },
+      { k: 'Xe nhập mới', v: a.added },
+      { k: 'Xe thanh lý', v: a.retired },
     ],
   });
 
   addSheet(wb, 'Đến hạn bảo dưỡng', {
     ...base,
-    title: 'DANH SÁCH VŨ KHÍ - TRANG BỊ THEO HẠN BẢO DƯỠNG',
+    title: 'DANH SÁCH XE - Ô TÔ THEO HẠN BẢO DƯỠNG',
     sub: `Sắp xếp theo hạn bảo dưỡng tiếp theo, quá hạn lên đầu — tính đến ${fmt(todayStr())}`,
     columns: [
       { header: 'STT', key: '#', width: 6 },
       { header: 'Mã QR', key: 'code', width: 12 },
-      { header: 'Tên vũ khí', key: 'name', width: 24 },
+      { header: 'Tên xe', key: 'name', width: 24 },
       { header: 'Loại', key: 'type', width: 14 },
       { header: 'Số hiệu', key: 'serial', width: 12 },
       { header: 'Đơn vị', key: 'unit', width: 14 },
@@ -580,12 +580,12 @@ r.get('/export.xlsx', ah(async (req, res) => {
 
   addSheet(wb, 'Chưa trả', {
     ...base,
-    title: 'DANH SÁCH VŨ KHÍ - TRANG BỊ ĐANG MƯỢN, CHƯA TRẢ',
+    title: 'DANH SÁCH XE - Ô TÔ ĐANG MƯỢN, CHƯA TRẢ',
     sub: `Tính đến ${fmtDT(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString())}`,
     columns: [
       { header: 'STT', key: '#', width: 6 },
       { header: 'Mã QR', key: 'code', width: 12 },
-      { header: 'Tên vũ khí', key: 'name', width: 24 },
+      { header: 'Tên xe', key: 'name', width: 24 },
       { header: 'Số hiệu', key: 'serial', width: 12 },
       { header: 'Đơn vị', key: 'unit', width: 14 },
       { header: 'Người mượn', key: 'borrower', width: 22 },
@@ -605,7 +605,7 @@ r.get('/export.xlsx', ah(async (req, res) => {
       { header: 'STT', key: '#', width: 6 },
       { header: 'Ngày', key: (m) => fmt(m.date), width: 12, align: 'center' },
       { header: 'Mã QR', key: 'code', width: 12 },
-      { header: 'Tên vũ khí', key: 'name', width: 22 },
+      { header: 'Tên xe', key: 'name', width: 22 },
       { header: 'Số hiệu', key: 'serial', width: 12 },
       { header: 'Nội dung', key: 'content', width: 30 },
       { header: 'Người thực hiện', key: 'worker', width: 20 },
@@ -622,7 +622,7 @@ r.get('/export.xlsx', ah(async (req, res) => {
     columns: [
       { header: 'STT', key: '#', width: 6 },
       { header: 'Mã QR', key: 'code', width: 12 },
-      { header: 'Tên vũ khí', key: 'name', width: 22 },
+      { header: 'Tên xe', key: 'name', width: 22 },
       { header: 'Số hiệu', key: 'serial', width: 12 },
       { header: 'Người mượn', key: 'borrower', width: 20 },
       { header: 'Mục đích', key: 'purpose', width: 14 },

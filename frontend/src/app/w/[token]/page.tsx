@@ -10,7 +10,7 @@ import type { PublicWeapon } from '@/lib/types';
 
 /**
  * Trang mở ra khi quét tem QR bằng điện thoại — KHÔNG cần đăng nhập.
- * Chỉ hiện thông tin của đúng vũ khí trên tem: không menu, không lịch sử, không link sang phần khác của app.
+ * Chỉ hiện thông tin của đúng xe trên tem: không menu, không lịch sử, không link sang phần khác của app.
  */
 export default function PublicWeaponPage() {
   const { token } = useParams<{ token: string }>();
@@ -33,7 +33,7 @@ export default function PublicWeaponPage() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--green)]">
             <Shield size={20} />
           </div>
-          <div className="font-display text-lg font-bold uppercase leading-tight">Thông tin vũ khí - trang bị</div>
+          <div className="font-display text-lg font-bold uppercase leading-tight">Thông tin xe, ô tô</div>
         </div>
 
         <div className={`${card} rounded-t-none p-4`}>

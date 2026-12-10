@@ -10,16 +10,16 @@ import { WeaponEditDialog } from '@/components/WeaponEditDialog';
 import { PageTitle, QrCode, StatusBadge, card, inputCls, labelCls } from '@/components/ui';
 import { api } from '@/lib/api';
 import { addDays, dayOffset, daysUntil, fmtDate } from '@/lib/date';
-import { EMPTY_VEHICLE, MAINT_INTERVAL_DAYS, STATUSES, type Weapon } from '@/lib/types';
+import { EMPTY_VEHICLE, STATUSES, type Weapon } from '@/lib/types';
 import { useAuth } from '@/components/AuthProvider';
 
 const RETIRED = 'Đã thanh lý';
 
 const EMPTY_FORM = {
   code: '',
-  name: 'Súng tiểu liên STV380',
+  name: '',
   serial: '',
-  type: 'STV380',
+  type: 'Xe con',
   unit: '',
   responsible: '',
   status: 'Tốt' as Weapon['status'],
@@ -28,7 +28,7 @@ const EMPTY_FORM = {
 };
 
 export default function WeaponsPage() {
-  const { weapons, types, units, busy, run, setFlash } = useData();
+  const { weapons, types, units, busy, run, setFlash, maintIntervalDays: MAINT_INTERVAL_DAYS } = useData();
   const { isAdmin } = useAuth();
   const [q, setQ] = useState('');
   const [unit, setUnit] = useState('Tất cả');
@@ -57,14 +57,14 @@ export default function WeaponsPage() {
   useEffect(() => {
     if (units.length && !units.some((u) => u.name === form.unit)) setForm((f) => ({ ...f, unit: units[0].name }));
   }, [units, form.unit]);
-  // Bộ lọc: đơn vị trong danh mục + đơn vị cũ còn gán trên vũ khí (đã xoá khỏi danh mục)
+  // Bộ lọc: đơn vị trong danh mục + đơn vị cũ còn gán trên xe (đã xoá khỏi danh mục)
   const unitFilter = [...new Set([...units.map((u) => u.name), ...weapons.map((w) => w.unit)])];
 
   const next = useMemo(() => addDays(form.last, MAINT_INTERVAL_DAYS), [form.last]);
 
   const save = async () => {
     if (!form.serial.trim() || !form.responsible.trim()) {
-      setFlash({ kind: 'error', text: 'Vui lòng nhập đủ Số hiệu súng và Người chịu trách nhiệm.' });
+      setFlash({ kind: 'error', text: 'Vui lòng nhập đủ Biển số xe và Người chịu trách nhiệm.' });
       return;
     }
     const code = form.code.trim().toUpperCase();
@@ -74,7 +74,7 @@ export default function WeaponsPage() {
     }
     const w = await run(
       async () => {
-        const w = await api.createWeapon(form);
+        const w = await api.createWeapon(form as unknown as Partial<Weapon>);
         if (photo)
           await api.uploadPhoto(w.id, photo.blob).catch((e) => {
             throw new Error(`Đã thêm ${w.code} nhưng tải ảnh lỗi: ${e.message}. Mở "Chi tiết" để thử tải ảnh lại.`);
@@ -94,15 +94,15 @@ export default function WeaponsPage() {
     <section>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle
-          title="Danh sách Vũ khí - Trang bị"
-          sub={`${rows.length} / ${weapons.length} đầu vũ khí • Mỗi vũ khí có mã QR riêng`}
+          title="Danh sách Xe - Ô tô"
+          sub={`${rows.length} / ${weapons.length} đầu xe • Mỗi xe có mã QR riêng`}
         />
         {isAdmin && (
           <button
             onClick={() => setShowForm((s) => !s)}
             className="flex items-center gap-2 rounded-xl bg-[var(--red)] px-4 py-3 font-bold text-white shadow"
           >
-            <Plus /> Thêm vũ khí mới
+            <Plus /> Thêm xe mới
           </button>
         )}
       </div>
@@ -116,8 +116,8 @@ export default function WeaponsPage() {
           className={`${card} mt-3 grid gap-3 p-4 md:grid-cols-3`}
         >
           <label className={labelCls}>
-            Tên vũ khí
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputCls} />
+            Tên xe
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Toyota Fortuner" className={inputCls} />
           </label>
           <label className={labelCls}>
             <span className="flex items-baseline justify-between gap-2">
@@ -133,11 +133,11 @@ export default function WeaponsPage() {
             </select>
           </label>
           <label className={labelCls}>
-            Số hiệu súng
+            Biển số xe
             <input
               value={form.serial}
               onChange={(e) => setForm({ ...form, serial: e.target.value })}
-              placeholder="VN-037"
+              placeholder="29A-123.45"
               className={inputCls}
             />
           </label>
@@ -204,7 +204,7 @@ export default function WeaponsPage() {
               disabled={busy}
               className="rounded-xl bg-[var(--green)] px-5 py-3 font-bold text-white disabled:opacity-50"
             >
-              Lưu vũ khí
+              Lưu xe
             </button>
             <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border px-4 py-3 font-bold">
               Hủy
@@ -243,7 +243,7 @@ export default function WeaponsPage() {
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="bg-[var(--green)] text-white">
             <tr>
-              {['Mã QR', 'Tên vũ khí', 'Số hiệu', 'Loại', 'Đơn vị', 'Người chịu trách nhiệm', 'Tình trạng', 'Bảo dưỡng gần nhất', 'Bảo dưỡng tiếp theo', ''].map(
+              {['Mã QR', 'Tên xe', 'Số hiệu', 'Loại', 'Đơn vị', 'Người chịu trách nhiệm', 'Tình trạng', 'Bảo dưỡng gần nhất', 'Bảo dưỡng tiếp theo', ''].map(
                 (h, i) => (
                   <th key={i} className="p-3">
                     {h}
@@ -346,7 +346,7 @@ export default function WeaponsPage() {
 
       {rows.length === 0 && (weapons.length > 0 || status === RETIRED) && (
         <p className="mt-4 rounded-xl bg-[var(--surface)] p-5 text-center font-semibold">
-          Không tìm thấy vũ khí phù hợp bộ lọc.
+          Không tìm thấy xe phù hợp bộ lọc.
         </p>
       )}
     </section>

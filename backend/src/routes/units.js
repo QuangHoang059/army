@@ -1,4 +1,4 @@
-// Danh mục đơn vị quản lý vũ khí. Xem: mọi người đã đăng nhập. Thêm / đổi tên / xoá: admin.
+// Danh mục đơn vị quản lý xe. Xem: mọi người đã đăng nhập. Thêm / đổi tên / xoá: admin.
 import { Router } from 'express';
 import { db, findUnitRow } from '../db.js';
 import { adminForWrites } from '../auth.js';
@@ -38,7 +38,7 @@ r.post('/', ah((req, res) => {
   }
 }));
 
-// PUT /api/units/:id { name } — đổi tên, cập nhật luôn các vũ khí đang thuộc đơn vị này
+// PUT /api/units/:id { name } — đổi tên, cập nhật luôn các xe đang thuộc đơn vị này
 r.put('/:id', ah((req, res) => {
   const cur = getType(req.params.id);
   if (!cur) throw new HttpError(404, 'Không tìm thấy đơn vị.');
@@ -47,7 +47,7 @@ r.put('/:id', ah((req, res) => {
     db.transaction(() => {
       db.prepare('UPDATE units SET name = ? WHERE id = ?').run(name, cur.id);
       db.prepare("UPDATE weapons SET unit = ?, updated_at = datetime('now') WHERE unit = ?").run(name, cur.name);
-      if (name !== cur.name) audit(req.user, 'unit.rename', name, `Đổi tên đơn vị "${cur.name}" → "${name}" (${cur.count} vũ khí)`);
+      if (name !== cur.name) audit(req.user, 'unit.rename', name, `Đổi tên đơn vị "${cur.name}" → "${name}" (${cur.count} xe)`);
     })();
   } catch (e) {
     throw dupError(e);
@@ -55,12 +55,12 @@ r.put('/:id', ah((req, res) => {
   res.json(getType(cur.id));
 }));
 
-// DELETE /api/units/:id — chỉ xoá được khi không còn vũ khí nào thuộc đơn vị này
+// DELETE /api/units/:id — chỉ xoá được khi không còn xe nào thuộc đơn vị này
 r.delete('/:id', ah((req, res) => {
   const cur = getType(req.params.id);
   if (!cur) throw new HttpError(404, 'Không tìm thấy đơn vị.');
   if (cur.count > 0)
-    throw new HttpError(409, `Còn ${cur.count} vũ khí thuộc đơn vị "${cur.name}" (kể cả đã thanh lý). Chuyển đơn vị cho các vũ khí đó trước khi xoá.`);
+    throw new HttpError(409, `Còn ${cur.count} xe thuộc đơn vị "${cur.name}" (kể cả đã thanh lý). Chuyển đơn vị cho các xe đó trước khi xoá.`);
   db.prepare('DELETE FROM units WHERE id = ?').run(cur.id);
   audit(req.user, 'unit.delete', cur.name, `Xoá đơn vị "${cur.name}"`);
 

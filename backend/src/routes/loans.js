@@ -5,7 +5,7 @@ import { daysUntil, isDateTime, HttpError, str, ah } from '../utils.js';
 import { assertActive } from './weapons.js';
 import { actorName, audit } from '../audit.js';
 
-/** Tình trạng vũ khí sau khi trả (người ghi trả chọn). */
+/** Tình trạng xe sau khi trả (người ghi trả chọn). */
 export const RETURN_WEAPON_STATUSES = ['Tốt', 'Đang bảo dưỡng', ...GRADES];
 
 const r = Router();
@@ -25,11 +25,11 @@ r.post('/', ah((req, res) => {
   const b = req.body || {};
   const weaponCode = str(b.weaponCode).toUpperCase();
   const borrower = str(b.borrower);
-  const purpose = str(b.purpose) || 'Gác';
+  const purpose = str(b.purpose) || 'Công tác';
   const borrowAt = str(b.borrowAt);
   const dueAt = str(b.dueAt);
 
-  if (!weaponCode || !borrower) throw new HttpError(400, 'Chọn vũ khí và nhập người mượn.');
+  if (!weaponCode || !borrower) throw new HttpError(400, 'Chọn xe và nhập người mượn.');
   if (!LOAN_PURPOSES.includes(purpose)) throw new HttpError(400, 'Mục đích không hợp lệ.');
   if (!isDateTime(borrowAt)) throw new HttpError(400, 'Giờ mượn không hợp lệ (YYYY-MM-DDTHH:MM).');
   if (dueAt && !isDateTime(dueAt)) throw new HttpError(400, 'Hẹn giờ trả không hợp lệ (YYYY-MM-DDTHH:MM).');
@@ -37,7 +37,7 @@ r.post('/', ah((req, res) => {
 
   const id = db.transaction(() => {
     const w = db.prepare('SELECT * FROM weapons WHERE code = ?').get(weaponCode);
-    if (!w) throw new HttpError(404, 'Không tìm thấy vũ khí.');
+    if (!w) throw new HttpError(404, 'Không tìm thấy xe.');
     assertActive(w);
     if (w.status === 'Đang mượn') throw new HttpError(409, `${w.name} (${w.serial}) đang được mượn.`);
     if (!LOANABLE_STATUSES.includes(w.status))
@@ -55,7 +55,7 @@ r.post('/', ah((req, res) => {
 }));
 
 // POST /api/loans/:id/return  { returnAt, returnStatus, weaponStatus }
-// weaponStatus: tình trạng vũ khí sau khi nhận lại (Tốt / Đang bảo dưỡng / Phân cấp 2–5) — cấp 3 trở xuống thì không cho mượn tiếp.
+// weaponStatus: tình trạng xe sau khi nhận lại (Tốt / Đang bảo dưỡng / Phân cấp 2–5) — cấp 3 trở xuống thì không cho mượn tiếp.
 r.post('/:id/return', ah((req, res) => {
   const b = req.body || {};
   const returnAt = str(b.returnAt);
@@ -63,7 +63,7 @@ r.post('/:id/return', ah((req, res) => {
   if (!isDateTime(returnAt)) throw new HttpError(400, 'Giờ trả không hợp lệ (YYYY-MM-DDTHH:MM).');
   const weaponStatus = str(b.weaponStatus) || 'Tốt';
   if (!RETURN_WEAPON_STATUSES.includes(weaponStatus))
-    throw new HttpError(400, 'Tình trạng vũ khí sau khi trả phải là Tốt, Đang bảo dưỡng hoặc Phân cấp 2–5.');
+    throw new HttpError(400, 'Tình trạng xe sau khi trả phải là Tốt, Đang bảo dưỡng hoặc Phân cấp 2–5.');
 
   const id = Number(req.params.id);
   db.transaction(() => {

@@ -1,4 +1,4 @@
-// Danh mục loại vũ khí - trang bị. Xem: mọi người đã đăng nhập. Thêm / đổi tên / xoá: admin.
+// Danh mục loại xe, ô tô. Xem: mọi người đã đăng nhập. Thêm / đổi tên / xoá: admin.
 import { Router } from 'express';
 import { db, findWeaponTypeRow } from '../db.js';
 import { adminForWrites } from '../auth.js';
@@ -38,7 +38,7 @@ r.post('/', ah((req, res) => {
   }
 }));
 
-// PUT /api/weapon-types/:id { name } — đổi tên, cập nhật luôn các vũ khí đang dùng loại này
+// PUT /api/weapon-types/:id { name } — đổi tên, cập nhật luôn các xe đang dùng loại này
 r.put('/:id', ah((req, res) => {
   const cur = getType(req.params.id);
   if (!cur) throw new HttpError(404, 'Không tìm thấy loại.');
@@ -47,7 +47,7 @@ r.put('/:id', ah((req, res) => {
     db.transaction(() => {
       db.prepare('UPDATE weapon_types SET name = ? WHERE id = ?').run(name, cur.id);
       db.prepare("UPDATE weapons SET type = ?, updated_at = datetime('now') WHERE type = ?").run(name, cur.name);
-      if (name !== cur.name) audit(req.user, 'type.rename', name, `Đổi tên loại "${cur.name}" → "${name}" (${cur.count} vũ khí)`);
+      if (name !== cur.name) audit(req.user, 'type.rename', name, `Đổi tên loại "${cur.name}" → "${name}" (${cur.count} xe)`);
     })();
   } catch (e) {
     throw dupError(e);
@@ -55,12 +55,12 @@ r.put('/:id', ah((req, res) => {
   res.json(getType(cur.id));
 }));
 
-// DELETE /api/weapon-types/:id — chỉ xoá được khi không còn vũ khí nào thuộc loại này
+// DELETE /api/weapon-types/:id — chỉ xoá được khi không còn xe nào thuộc loại này
 r.delete('/:id', ah((req, res) => {
   const cur = getType(req.params.id);
   if (!cur) throw new HttpError(404, 'Không tìm thấy loại.');
   if (cur.count > 0)
-    throw new HttpError(409, `Còn ${cur.count} vũ khí thuộc loại "${cur.name}". Đổi loại cho các vũ khí đó trước khi xoá.`);
+    throw new HttpError(409, `Còn ${cur.count} xe thuộc loại "${cur.name}". Đổi loại cho các xe đó trước khi xoá.`);
   db.prepare('DELETE FROM weapon_types WHERE id = ?').run(cur.id);
   audit(req.user, 'type.delete', cur.name, `Xoá loại "${cur.name}"`);
 

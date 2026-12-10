@@ -10,24 +10,24 @@ import type { AuditEntry } from '@/lib/types';
 
 const GROUPS: [string, string][] = [
   ['', 'Tất cả thao tác'],
-  ['weapon', 'Vũ khí (thêm / sửa / thanh lý / ảnh)'],
+  ['weapon', 'Xe (thêm / sửa / thanh lý / ảnh)'],
   ['maint', 'Bảo dưỡng'],
   ['loan', 'Mượn - trả'],
   ['check', 'Kiểm đếm'],
-  ['type', 'Loại trang bị'],
+  ['type', 'Loại xe'],
   ['user', 'Tài khoản'],
   ['auth', 'Đăng nhập / đổi mật khẩu'],
   ['backup', 'Sao lưu'],
 ];
 
 const ACTION_LABEL: Record<string, string> = {
-  'weapon.create': 'Thêm vũ khí',
-  'weapon.update': 'Sửa vũ khí',
+  'weapon.create': 'Thêm xe',
+  'weapon.update': 'Sửa xe',
   'weapon.status': 'Đổi tình trạng',
   'weapon.retire': 'Thanh lý',
   'weapon.restore': 'Khôi phục',
-  'weapon.delete': 'Xoá vũ khí',
-  'weapon.photo': 'Ảnh vũ khí',
+  'weapon.delete': 'Xoá xe',
+  'weapon.photo': 'Ảnh xe',
   'weapon.photo.delete': 'Xoá ảnh',
   'maint.create': 'Ghi bảo dưỡng',
   'loan.create': 'Ghi mượn',
@@ -94,7 +94,7 @@ function Audit() {
     <section>
       <PageTitle
         title="Nhật ký thao tác"
-        sub="Ghi lại ai đã làm gì, lúc nào: thêm / sửa / thanh lý vũ khí, ghi bảo dưỡng, mượn - trả, tài khoản, đăng nhập. Không sửa / xoá được."
+        sub="Ghi lại ai đã làm gì, lúc nào: thêm / sửa / thanh lý xe, ghi bảo dưỡng, mượn - trả, tài khoản, đăng nhập. Không sửa / xoá được."
       />
       <div className={`${card} mt-4 grid gap-2 p-3 md:grid-cols-[1fr_280px]`}>
         <label className="relative block">

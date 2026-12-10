@@ -55,7 +55,7 @@ export function PhotoPicker({
         {src ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="Ảnh vũ khí" className="h-full w-full object-cover" />
+            <img src={src} alt="Ảnh xe" className="h-full w-full object-cover" />
             <span className="no-print absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1 text-[11px] font-bold text-white opacity-90 group-hover:opacity-100">
               <Camera size={12} /> Đổi ảnh
             </span>

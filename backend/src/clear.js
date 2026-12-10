@@ -5,7 +5,7 @@ import readline from 'node:readline/promises';
 import { db, clearUploads } from './db.js';
 import { backupNow } from './backup.js';
 
-const TABLES = ['loans', 'maintenance', 'weapons']; // bảng con trước, bảng cha sau
+const TABLES = ['check_items', 'checks', 'trips', 'loans', 'maintenance', 'weapons']; // bảng con trước, bảng cha sau
 
 const count = () => Object.fromEntries(TABLES.map((t) => [t, db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n]));
 

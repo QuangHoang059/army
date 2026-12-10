@@ -55,7 +55,7 @@ function Backups() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle
           title="Sao lưu dữ liệu"
-          sub="Mỗi bản gồm toàn bộ cơ sở dữ liệu và ảnh vũ khí. Máy chủ tự sao lưu mỗi ngày và giữ 30 bản gần nhất."
+          sub="Mỗi bản gồm toàn bộ cơ sở dữ liệu và ảnh xe. Máy chủ tự sao lưu mỗi ngày và giữ 30 bản gần nhất."
         />
         <button
           disabled={busy}

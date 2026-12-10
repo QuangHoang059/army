@@ -13,7 +13,7 @@ import type { Check, CheckDetail, CheckItem } from '@/lib/types';
 type Filter = 'all' | 'todo' | 'done';
 
 /**
- * Kiểm đếm vũ khí bằng quét QR:
+ * Kiểm đếm xe bằng quét QR:
  * bắt đầu đợt → bật camera quét liên tục từng tem (hoặc tick tay) → kết thúc → kết quả có mặt / đang mượn / thiếu.
  */
 export default function InventoryPage() {
@@ -119,14 +119,14 @@ export default function InventoryPage() {
   const finish = async () => {
     if (!cur) return;
     const miss = cur.missing;
-    if (miss > 0 && !confirm(`Còn ${miss} vũ khí chưa kiểm (không đang mượn). Vẫn kết thúc và ghi nhận THIẾU?`)) return;
+    if (miss > 0 && !confirm(`Còn ${miss} xe chưa kiểm (không đang mượn). Vẫn kết thúc và ghi nhận THIẾU?`)) return;
     setBusy(true);
     try {
       await api.finishCheck(cur.id);
       await open(cur.id);
       loadList();
       reload();
-      setFlash({ kind: miss ? 'error' : 'ok', text: miss ? `Đã kết thúc — thiếu ${miss} vũ khí.` : 'Đã kết thúc — đủ quân số vũ khí.' });
+      setFlash({ kind: miss ? 'error' : 'ok', text: miss ? `Đã kết thúc — thiếu ${miss} xe.` : 'Đã kết thúc — đủ quân số xe.' });
     } catch (e) {
       fail(e);
     } finally {
@@ -157,7 +157,7 @@ export default function InventoryPage() {
   return (
     <section>
       <PageTitle
-        title="Kiểm đếm vũ khí"
+        title="Kiểm đếm xe"
         sub="Bắt đầu đợt kiểm đếm, bật camera rồi lần lượt quét tem QR từng khẩu — hệ thống tự đánh dấu và báo khẩu còn thiếu."
       />
 
@@ -166,7 +166,7 @@ export default function InventoryPage() {
           <label className={labelCls}>
             Đơn vị kiểm đếm
             <select value={unit} onChange={(e) => setUnit(e.target.value)} className={inputCls}>
-              <option value="">Tất cả vũ khí đang quản lý</option>
+              <option value="">Tất cả xe đang quản lý</option>
               {units.map((u) => (
                 <option key={u.id}>{u.name}</option>
               ))}
@@ -294,7 +294,7 @@ export default function InventoryPage() {
               <thead className="bg-[var(--bg)] text-left text-xs uppercase text-[var(--muted)]">
                 <tr>
                   <th className="p-3">Mã</th>
-                  <th className="p-3">Vũ khí</th>
+                  <th className="p-3">Xe</th>
                   <th className="p-3">Đơn vị • Người phụ trách</th>
                   <th className="p-3">Lúc bắt đầu</th>
                   <th className="p-3">Kết quả</th>
@@ -356,7 +356,7 @@ export default function InventoryPage() {
             </table>
             {!cur.finishedAt && shown.length === 0 && (
               <p className="p-4 text-center text-sm font-semibold text-[var(--muted)]">
-                {filter === 'todo' ? 'Đã kiểm hết — bấm “Kết thúc”.' : 'Không có vũ khí nào.'}
+                {filter === 'todo' ? 'Đã kiểm hết — bấm “Kết thúc”.' : 'Không có xe nào.'}
               </p>
             )}
           </div>

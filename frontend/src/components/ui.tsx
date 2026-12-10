@@ -42,13 +42,13 @@ export function useSiteUrl() {
 }
 
 /** Nội dung mã QR = link trang công khai <NEXT_PUBLIC_SITE_URL>/w/<mã bí mật>.
- *  Quét bằng camera điện thoại → mở trang CHỈ có thông tin vũ khí đó, không cần đăng nhập.
- *  Mã bí mật ngẫu nhiên → không dò ra được vũ khí khác. Trang Quét QR trong app cũng đọc được link này.
- *  Link không phụ thuộc thông tin vũ khí → đổi đơn vị / người quản lý / ảnh / mã QRCB không cần in lại tem. */
+ *  Quét bằng camera điện thoại → mở trang CHỈ có thông tin xe đó, không cần đăng nhập.
+ *  Mã bí mật ngẫu nhiên → không dò ra được xe khác. Trang Quét QR trong app cũng đọc được link này.
+ *  Link không phụ thuộc thông tin xe → đổi đơn vị / người quản lý / ảnh / mã QRCB không cần in lại tem. */
 export const qrText = (w: QrInfo, siteUrl = '') =>
   siteUrl && w.publicToken ? `${siteUrl}/w/${w.publicToken}` : w.code;
 
-/** Mã QR thật, chứa link tới trang chi tiết vũ khí. */
+/** Mã QR thật, chứa link tới trang chi tiết xe. */
 export function QrCode({ w, size = 132 }: { w: QrInfo; size?: number }) {
   const siteUrl = useSiteUrl();
   return (
