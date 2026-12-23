@@ -7,17 +7,22 @@ import { useData } from '@/components/DataProvider';
 import { PageTitle, card, inputCls, labelCls, qrText, useSiteUrl } from '@/components/ui';
 import type { Weapon } from '@/lib/types';
 
-/** Cỡ tem (cm). 2×2: dán kính chắn gió / cửa xe — chỉ QR + mã. 4×4: dán thành xe — thêm tên, số hiệu. */
+/** Cỡ tem (cm): xe máy 4×4, ô tô 6×6. */
 const SIZES = {
-  2: { qr: 1.55, label: '2 × 2 cm (dán kính xe)' },
-  4: { qr: 2.9, label: '4 × 4 cm (dán thành xe)' },
+  4: { qr: 2.9, code: '8pt', name: '6.5pt' },
+  6: { qr: 4.6, code: '12pt', name: '9pt' },
 } as const;
 type Size = keyof typeof SIZES;
+type SizeMode = 'auto' | '4' | '6';
+
+/** Loại xe do admin đặt tên → nhận xe máy / mô tô theo tên loại, còn lại tính là ô tô. */
+const sizeOf = (w: Weapon, mode: SizeMode): Size =>
+  mode === 'auto' ? (/xe (gắn )?máy|mô ?tô/i.test(w.type.normalize('NFC')) ? 4 : 6) : mode === '4' ? 4 : 6;
 
 export default function LabelsPage() {
   const { weapons, units, types } = useData();
   const siteUrl = useSiteUrl();
-  const [size, setSize] = useState<Size>(2);
+  const [size, setSize] = useState<SizeMode>('auto');
   const [unit, setUnit] = useState('');
   const [type, setType] = useState('');
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -27,6 +32,8 @@ export default function LabelsPage() {
     [weapons, unit, type],
   );
   const chosen = list.filter((w) => picked.has(w.id));
+  // Tem to in trước, tem nhỏ in sau để xếp kín giấy
+  const labels = chosen.map((w) => ({ w, size: sizeOf(w, size) })).sort((a, b) => b.size - a.size);
   const allOn = list.length > 0 && chosen.length === list.length;
 
   const toggle = (id: number) =>
@@ -47,12 +54,10 @@ export default function LabelsPage() {
         <div className={`${card} mt-4 grid gap-3 p-4 md:grid-cols-4 md:items-end`}>
           <label className={labelCls}>
             Cỡ tem
-            <select value={size} onChange={(e) => setSize(Number(e.target.value) as Size)} className={inputCls}>
-              {(Object.keys(SIZES) as unknown as Size[]).map((k) => (
-                <option key={k} value={k}>
-                  {SIZES[k].label}
-                </option>
-              ))}
+            <select value={size} onChange={(e) => setSize(e.target.value as SizeMode)} className={inputCls}>
+              <option value="auto">Theo loại xe (xe máy 4×4, ô tô 6×6)</option>
+              <option value="4">Tất cả 4 × 4 cm</option>
+              <option value="6">Tất cả 6 × 6 cm</option>
             </select>
           </label>
           <label className={labelCls}>
@@ -106,8 +111,8 @@ export default function LabelsPage() {
       </div>
 
       <div className="label-sheet mt-2 flex flex-wrap bg-white p-2 text-black">
-        {chosen.map((w) => (
-          <Label key={w.id} w={w} size={size} siteUrl={siteUrl} />
+        {labels.map(({ w, size: cm }) => (
+          <Label key={w.id} w={w} size={cm} siteUrl={siteUrl} />
         ))}
         {!chosen.length && <p className="no-print p-4 text-sm text-gray-500">Chưa chọn xe nào.</p>}
       </div>
@@ -123,17 +128,12 @@ function Label({ w, size, siteUrl }: { w: Weapon; size: Size; siteUrl: string })
       style={{ width: `${size}cm`, height: `${size}cm`, breakInside: 'avoid' }}
     >
       <QRCodeSVG value={qrText(w, siteUrl)} level="L" marginSize={0} style={{ width: `${s.qr}cm`, height: `${s.qr}cm` }} />
-      <div
-        className="mt-[0.5mm] font-mono font-bold leading-none"
-        style={{ fontSize: size === 2 ? '5.5pt' : '8pt' }}
-      >
+      <div className="mt-[0.5mm] font-mono font-bold leading-none" style={{ fontSize: s.code }}>
         {w.code}
       </div>
-      {size === 4 && (
-        <div className="mt-[0.5mm] max-w-full truncate px-1 text-center leading-tight" style={{ fontSize: '6.5pt' }}>
-          {w.name} • {w.serial}
-        </div>
-      )}
+      <div className="mt-[0.5mm] max-w-full truncate px-1 text-center leading-tight" style={{ fontSize: s.name }}>
+        {w.name} • {w.serial}
+      </div>
     </div>
   );
 }
